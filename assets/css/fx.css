@@ -202,3 +202,16 @@ header.site::after{content:"";position:absolute;inset:auto 0 -1px 0;height:1px;b
 .botin{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 .botin input{flex:1;padding:11px 14px;border-radius:999px;border:1px solid var(--line);background:var(--ink);color:var(--text);font:inherit}
 .botin button{width:44px;border-radius:50%;border:0;background:var(--gold);color:#111;font-size:1.1rem;cursor:pointer}
+
+/* ===== التقويم ===== */
+.calw{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;align-items:start}
+@media(max-width:900px){.calw{grid-template-columns:1fr}}
+.calhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cdh{text-align:center;font-size:.78rem;color:var(--muted);font-weight:800;padding:4px}
+.cd2{min-height:86px;border:1px solid var(--line);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:3px;font-size:.75rem;background:rgba(255,255,255,.015);overflow:hidden}
+.cd2 b{font-size:.9rem;color:var(--muted)}.cd2.has{border-color:rgba(54,198,255,.45)}
+.cd2.today{border-color:var(--neon);box-shadow:0 0 14px rgba(242,211,0,.3)}.cd2.today b{color:var(--neon)}
+.ce{display:block;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.ce.gold{background:rgba(242,211,0,.18);color:#ffe066}.ce.red{background:rgba(227,11,23,.2);color:#ff8a90}.ce.blue{background:rgba(54,198,255,.18);color:#8fdcff}
+@media(max-width:600px){.cd2{min-height:56px}.ce{font-size:0;height:6px;padding:0}}
