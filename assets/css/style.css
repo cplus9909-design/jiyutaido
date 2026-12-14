@@ -116,7 +116,7 @@ footer h4{margin-bottom:10px}
 footer p,footer a{color:var(--muted);font-size:.92rem}
 .copy{text-align:center;color:var(--muted);font-size:.82rem;margin-top:32px}
 .wa{position:fixed;bottom:22px;inset-inline-start:22px;width:56px;height:56px;border-radius:50%;background:#25D366;display:grid;place-items:center;z-index:60;box-shadow:var(--shadow);font-size:1.6rem}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.card,.player{opacity:1;transform:none}}
+
 
 /* ===== v2 ===== */
 [data-theme=light]{--ink:#F4F6F9;--ink-2:#FFFFFF;--ink-3:#EEF1F6;--line:#DCE1EA;--text:#0B1220;--muted:#5B6578;--shadow:0 18px 40px -22px rgba(10,20,40,.35)}
