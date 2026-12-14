@@ -48,7 +48,7 @@ function chrome(){
   const pg=g=>D.pages.filter(p=>p.group===g).map(p=>[`#/page/${p.id}`,L(p,'title')]);
   const secs=(D.site.sections||[]).map(x=>[`#/s/${x.id}`,x.title]);
   const NAV=[['#/',t('home')],
-    [null,t('federation'),[...pg('عن الاتحاد'),['#/federation',t('org')],['#/documents',t('documents')],['#/announcements',t('announcements')]]],
+    [null,t('federation'),[...pg('عن الاتحاد'),['#/history','🕰️ تاريخ الاتحاد'],['#/federation',t('org')],['#/documents',t('documents')],['#/announcements',t('announcements')]]],
     ['#/news',t('news')],
     [null,t('championships'),[['#/live','🔴 البطولات المباشرة'],['#/championships',t('championships')],['#/ranking','🏅 الترتيب الوطني'],['#/results',t('results')],['#/map','🗺️ خريطة المحافظات']]],
     ['#/national',t('national')],
@@ -117,7 +117,7 @@ R[''] = () => {
   const nat=D.players.filter(p=>p.national);
   setTimeout(()=>countdown(next[0]));
   setTimeout(async()=>{ try{ if(!SB().url) return; const ev=await sbGet('live_events?status=eq.live&select=id,title&limit=1'); if(ev[0]&&$('#homeLive')) $('#homeLive').innerHTML=`<div class="container"><a class="livebanner" href="#/live/${ev[0].id}"><span class="pill red livepill">● مباشر الآن</span><b>${esc(ev[0].title)}</b><span>تابع النتائج لحظة بلحظة ←</span></a></div>`; }catch{} });
-  return `<section class="hero">${s.heroImage?`<div class="hero-bg" style="background-image:url('${esc(s.heroImage)}')"></div>`:''}
+  return `<section class="hero">${s.heroVideo?`<video class="hero-vid" src="${esc(s.heroVideo)}" ${s.heroImage?`poster="${esc(s.heroImage)}"`:''} autoplay muted loop playsinline preload="metadata"></video>`:s.heroImage?`<div class="hero-bg" style="background-image:url('${esc(s.heroImage)}')"></div>`:''}
     <div class="hero-inner container"><img class="hero-logo" src="${esc(s.logo||'assets/img/logo-256.png')}" alt=""><h1>${esc(LANG==='en'?(s.heroTitleEn||s.orgEn):(s.heroTitle||s.orgAr))}</h1><p>${esc(LANG==='en'?(s.heroSubEn||''):(s.heroSub||''))}</p>
     <div class="btns"><a class="btn primary" href="${D.pages[0]?'#/page/'+D.pages[0].id:'#/federation'}">${t('about')}</a><a class="btn" href="#/news">${t('latest')}</a><a class="btn" href="#/championships">${t('championships')}</a></div>
     ${next[0]?`<div class="mt"><div class="muted" style="margin-top:26px">${t('nextChamp')}: <b style="color:var(--text)">${esc(L(next[0],'title'))}</b></div><div class="cd" id="cd"></div></div>`:''}</div></section>
@@ -134,6 +134,7 @@ R[''] = () => {
     ${ann.length?page(head(t('announcements'),'','#/announcements')+`<div style="display:grid;gap:12px">${ann.map(annHTML).join('')}</div>`):''}
     ${D.albums.length?page(head(t('albums'),'','#/media')+`<div class="grid3">${D.albums.slice(0,3).map(albumCard).join('')}</div>`):''}
     ${D.media.length?page(head(t('gallery'))+gallery(D.media.slice(0,9),false)):''}
+    ${D.timeline.length?page(head('محطات من تاريخنا','','#/history')+`<div class="tlh">${[...D.timeline].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,4).map(x=>`<a href="#/history" class="tlh-i"><b>${new Date(x.date).getFullYear()}</b><span>${esc(L(x,'title'))}</span></a>`).join('')}</div>`):''}
     ${page(head('الجيوتايدو في المحافظات','','#/map')+hexMap('hxHome'))}
     ${D.partners.length?page(head(t('partners'))+`<div class="partners">${D.partners.map(p=>`<a href="${esc(p.url||'#')}" target="_blank" rel="noopener" title="${esc(p.name)}"><img src="${esc(imgSrc(p.logo))}" alt="${esc(p.name)}"></a>`).join('')}</div>`):''}`;
 };
@@ -205,15 +206,15 @@ R['players'] = () => {
   const opts=k=>[...new Set(D.players.map(p=>p[k]).filter(Boolean))].map(v=>`<option>${esc(v)}</option>`).join('');
   setTimeout(()=>{ const draw=()=>{ const q=$('#pq').value.trim().toLowerCase(), f={club:$('#fc').value,governorate:$('#fg').value,beltColor:$('#fb').value,weight:$('#fw').value};
     const l=D.players.filter(p=>(!q||[p.name,p.nameEn,p.club,p.memberId].join(' ').toLowerCase().includes(q))&&Object.entries(f).every(([k,v])=>!v||p[k]===v));
-    $('#pl').innerHTML=l.length?`<div class="players">${l.map(playerCard).join('')}</div>`:empty('لا يوجد لاعبون مطابقون'); reveal(); };
+    const fv=localStorage.getItem('jt_pv')==='fifa'; $('#pview').classList.toggle('on',fv); $('#pl').innerHTML=l.length?(fv?`<div class="fgridc">${l.map(p=>`<div>${fifaCard(p)}<a class="btn sm" style="margin:8px auto 0;display:flex;width:max-content" href="#/players/${p.id}">الملف الكامل</a></div>`).join('')}</div>`:`<div class="players">${l.map(playerCard).join('')}</div>`):empty('لا يوجد لاعبون مطابقون'); reveal(); };
     document.querySelectorAll('#pf input,#pf select').forEach(e=>e.oninput=draw); draw(); });
-  return page(crumb(['',t('players')])+head(t('players'),`${D.players.length} لاعب مسجل`)+`<div class="chips" id="pf"><input class="search" id="pq" placeholder="ابحث بالاسم أو رقم العضوية..."><select class="search" id="fc" style="max-width:180px"><option value="">كل الأندية</option>${opts('club')}</select><select class="search" id="fg" style="max-width:160px"><option value="">كل المحافظات</option>${opts('governorate')}</select><select class="search" id="fb" style="max-width:150px"><option value="">كل الأحزمة</option>${opts('beltColor')}</select><select class="search" id="fw" style="max-width:150px"><option value="">كل الأوزان</option>${opts('weight')}</select></div><div id="pl"></div>`);
+  return page(crumb(['',t('players')])+head(t('players'),`${D.players.length} لاعب مسجل`)+`<div class="chips" id="pf"><input class="search" id="pq" placeholder="ابحث بالاسم أو رقم العضوية..."><select class="search" id="fc" style="max-width:180px"><option value="">كل الأندية</option>${opts('club')}</select><select class="search" id="fg" style="max-width:160px"><option value="">كل المحافظات</option>${opts('governorate')}</select><select class="search" id="fb" style="max-width:150px"><option value="">كل الأحزمة</option>${opts('beltColor')}</select><select class="search" id="fw" style="max-width:150px"><option value="">كل الأوزان</option>${opts('weight')}</select><button class="chip" id="pview" onclick="localStorage.setItem('jt_pv',localStorage.getItem('jt_pv')==='fifa'?'':'fifa');route()">🃏 عرض البطاقات</button></div><div id="pl"></div>`);
 };
 R['players/'] = id => {
   const p=D.players.find(x=>x.id===id); if(!p) return notFound();
   setMeta(p.name,`${p.beltColor||''} ${p.club||''}`,imgSrc(p.photo));
   const m=playerMedals(p);
-  return page(crumb(['#/players',t('players')],['',p.name])+`<div class="profile"><div><div class="ph" style="${bg(p.photo)}"><div class="belt" style="background:${beltBg(p)};height:16px"></div></div><a class="btn mt" style="width:100%;justify-content:center" href="#/card/${p.id}">🪪 بطاقة العضوية</a></div><div>
+  return page(crumb(['#/players',t('players')],['',p.name])+`<div class="profile"><div>${fifaCard(p,true)}<a class="btn mt" style="width:100%;justify-content:center" href="#/card/${p.id}">🪪 بطاقة العضوية</a></div><div>
   ${p.national?'<span class="pill gold">🇮🇶 المنتخب الوطني</span>':''}<h1 style="font-size:2.2rem;margin:6px 0 0">${esc(p.name)}</h1>${p.nameEn?`<div class="muted" dir="ltr" style="text-align:start">${esc(p.nameEn)}</div>`:''}
   <div class="belt-pill" style="margin:12px 0;font-size:1rem"><i style="background:${beltBg(p)};width:40px;height:14px"></i>${esc(p.beltColor||'')} ${p.beltRank?'— '+esc(p.beltRank):''}</div>
   <div class="kv">${[['رقم العضوية',p.memberId],['النادي',p.club],['المدرب',p.coach],['المحافظة',p.governorate],['الفئة الوزنية',p.weight],['الفئة العمرية',p.age]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join('')}</div>
@@ -361,6 +362,37 @@ async function submitApp(e){
   b.disabled=false; return false;
 }
 
+
+
+/* ---------- بطاقة اللاعب بستايل الألعاب ---------- */
+const BELT_LV={'أبيض':1,'أصفر':2,'برتقالي':3,'أخضر':4,'أزرق':5,'بني':6,'أحمر':7,'أسود':8,'أحمر وأسود':9,'أحمر وأبيض':10};
+function pStats(p){
+  const m=playerMedals(p), r=ranking().find(x=>norm(x.name)===norm(p.name));
+  const bl=BELT_LV[p.beltColor]||0, dan=+(String(p.beltRank||'').match(/\d+/)||[0])[0];
+  const exp=Math.min(99,40+bl*6+(/دان/.test(p.beltRank||'')?dan*3:0));
+  const win=Math.min(99,45+m.gold*12+m.silver*7+m.bronze*4);
+  const tech=Math.min(99,50+(p.skills||[]).length*6+bl*3);
+  const intl=Math.min(99,40+m.rows.filter(x=>/عربية|آسيوية|دولية|عالمية/.test(x.champ.level||'')).length*15+(p.national?20:0));
+  const ach=Math.min(99,40+(p.championships||[]).length*8+m.total*5);
+  const ovr=Math.round((exp+win+tech+intl+ach)/5);
+  return {ovr,exp,win,tech,intl,ach,rank:r?.rank,m};
+}
+function fifaCard(p,big){
+  const s=pStats(p), tier=s.ovr>=85?'gold':s.ovr>=72?'silver':'bronze';
+  return `<div class="fifa ${tier} ${big?'big':''}" onclick="this.classList.toggle('flip')"><div class="fi">
+   <div class="ff front"><div class="fo"><b>${s.ovr}</b><span>${esc((p.weight||'').slice(0,8))}</span><img src="${esc(S().logo||'assets/img/logo-256.png')}" alt=""></div>
+    <div class="fph" style="${bg(p.photo)}"></div><div class="fname">${esc(LANG==='en'&&p.nameEn?p.nameEn:p.name)}</div>
+    <div class="fst">${[['خبرة',s.exp],['فوز',s.win],['تقنية',s.tech],['دولي',s.intl],['إنجاز',s.ach],['ترتيب',s.rank?'#'+s.rank:'—']].map(([k,v])=>`<div><b>${v}</b><small>${k}</small></div>`).join('')}</div>
+    <div class="fbelt" style="background:${beltBg(p)}"></div></div>
+   <div class="ff back"><h4>${esc(p.name)}</h4><div class="muted">${esc(p.memberId||'')}</div><div class="medals" style="justify-content:center;font-size:1.2rem;margin:10px 0">${medalsHTML(s.m)}</div><div>${esc(p.club||'')}</div><div class="muted">${esc(p.beltColor||'')} ${esc(p.beltRank||'')}</div>${p.national?'<div class="pill gold" style="margin-top:8px">🇮🇶 المنتخب</div>':''}<small class="muted" style="margin-top:auto">اضغط للقلب</small></div></div></div>`;
+}
+
+/* ---------- الخط الزمني ---------- */
+R['history'] = () => {
+  const l=[...D.timeline].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  setTimeout(()=>{ const io2=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('in')),{threshold:.2}); document.querySelectorAll('.tl-item').forEach(x=>io2.observe(x)); });
+  return page(crumb(['',t('federation')],['','تاريخ الاتحاد'])+head('تاريخ الاتحاد','محطات ومسيرة الجيوتايدو في العراق')+(l.length?`<div class="tl">${l.map((x,i)=>`<div class="tl-item ${i%2?'r':'l'} ${x.major?'major':''}"><div class="tl-dot"></div><div class="tl-card"><span class="tl-date">${new Date(x.date).getFullYear()} · ${fmtDate(x.date)}</span><h3>${esc(L(x,'title'))}</h3>${x.image?`<img src="${esc(imgSrc(x.image))}" alt="" loading="lazy">`:''}${x.desc?`<p>${esc(x.desc)}</p>`:''}</div></div>`).join('')}</div>`:empty('تُضاف محطات تاريخ الاتحاد من لوحة الإدارة ← تاريخ الاتحاد')));
+};
 
 /* ---------- خريطة العراق السداسية ---------- */
 const HEX = [['دهوك',3,0],['نينوى',2,1],['أربيل',3,1],['السليمانية',4,1],['الأنبار',1,2],['صلاح الدين',2,2],['كركوك',3,2],['حلبجة',4,2],['ديالى',3,3],['بغداد',2,3],['كربلاء',1,4],['بابل',2,4],['واسط',3,4],['النجف',1,5],['القادسية',2,5],['ذي قار',3,5],['ميسان',4,4],['المثنى',2,6],['البصرة',4,5]];

@@ -278,6 +278,7 @@ function vSettings(){
   ${f('sNat','مقدمة صفحة المنتخب الوطني',s.nationalIntro)}
   <label>نبذة عن الاتحاد (صفحة "عن الاتحاد")</label><textarea id="sAbout" style="min-height:160px">${esc(s.about||'')}</textarea>
   <div class="row"><div><label>الشعار (استبدال)</label><input type="file" id="sLogo" accept="image/*"><img src="${esc(s.logo||'')}" style="width:70px;margin-top:8px"></div>
+  <div><label>فيديو خلفية الواجهة (MP4 حتى 95MB، يفضل أقل من 15MB)</label><input type="file" id="sHeroVid" accept="video/mp4,video/webm">${s.heroVideo?`<div class="help">🎬 يوجد فيديو حالي — <label style="display:inline"><input type="checkbox" id="sHeroVidRm"> إزالته</label></div>`:''}<label>أو رابط فيديو MP4 مباشر</label><input type="url" id="sHeroVidUrl" value="${esc(s.heroVideo&&!String(s.heroVideo).startsWith('media/')?s.heroVideo:'')}" dir="ltr"></div>
   <div><label>صورة خلفية الواجهة</label><input type="file" id="sHero" accept="image/*">${s.heroImage?`<img src="${esc(s.heroImage)}" style="width:140px;margin-top:8px;border-radius:8px">`:''}</div></div></div>
   <div class="panel"><h3>التواصل</h3><div class="row">${f('cPhone','الهاتف',c.phone)}${f('cWa','واتساب (مع رمز الدولة 964...)',c.whatsapp)}${f('cEmail','البريد الإلكتروني',c.email)}${f('cAddr','العنوان',c.address)}</div>
   <div class="row">${Object.keys(SOCIAL_NAMES).map(k=>f('so_'+k,SOCIAL_NAMES[k],so[k],'url')).join('')}</div>
@@ -294,6 +295,8 @@ bind.settings=()=>{
     try{
       const lf=$('#sLogo').files[0]; if(lf){ const r=await processImage(lf,512,128); patch.logo=`media/site/logo-${Date.now()}.${r.ext==='gif'?'gif':'webp'}`; extra.push({path:patch.logo,b64:await blobB64(r.full)}); }
       const hf=$('#sHero').files[0]; if(hf){ const r=await processImage(hf,2400,600); patch.heroImage=`media/site/hero-${Date.now()}.${r.ext}`; extra.push({path:patch.heroImage,b64:await blobB64(r.full)}); }
+      const vf=$('#sHeroVid').files[0]; if(vf){ if(vf.size>MAX_GH) throw new Error('الفيديو أكبر من 95MB'); patch.heroVideo=`media/site/hero-${Date.now()}.${(vf.name.split('.').pop()||'mp4').toLowerCase()}`; toast('جارِ رفع الفيديو...',20000); extra.push({path:patch.heroVideo,sha:await uploadBlob(await blobB64(vf),p=>toast('رفع الفيديو '+Math.round(p*100)+'%',20000))}); }
+      else if($('#sHeroVidRm')?.checked) patch.heroVideo=''; else if($('#sHeroVidUrl').value.trim()) patch.heroVideo=$('#sHeroVidUrl').value.trim();
       const v=id=>$('#'+id).value.trim(); const social={}; Object.keys(SOCIAL_NAMES).forEach(k=>{ if(v('so_'+k)) social[k]=v('so_'+k) });
       await saveData('site',s=>{ Object.assign(s.settings,{nameAr:v('sNameAr'),nameEn:v('sNameEn'),orgAr:v('sOrgAr'),orgEn:v('sOrgEn'),heroTitle:v('sHeroT'),heroSub:v('sHeroS'),heroTitleEn:v('sHeroTEn'),heroSubEn:v('sHeroSEn'),nationalIntro:v('sNat'),mapEmbed:v('sMap'),supabaseUrl:v('sSbU'),supabaseAnonKey:v('sSbK'),formEndpoint:v('sForm'),about:$('#sAbout').value,contact:{phone:v('cPhone'),whatsapp:v('cWa'),email:v('cEmail'),address:v('cAddr')},social},patch); return s; },'تحديث إعدادات الموقع',extra);
       toast('✅ تم حفظ الإعدادات'); render();

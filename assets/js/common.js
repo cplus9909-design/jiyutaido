@@ -102,6 +102,8 @@ const COLS = {
     ['number','رقم الشهادة','text',1],['holder','اسم حامل الشهادة','text',1],['type','نوع الشهادة','select',0,['شهادة تدريب','شهادة تحكيم','شهادة حزام','شهادة دورة','شهادة مشاركة']],
     ['detail','التفاصيل (مثلاً: حزام أسود دان 1)','text'],['issueDate','تاريخ الإصدار','date'],['expiry','تاريخ الانتهاء','date'],
     ['status','الحالة','select',0,['صالحة','منتهية','ملغاة']]]},
+  timeline:{title:'تاريخ الاتحاد (الخط الزمني)',icon:'🕰️',label:'title',sort:'date',fields:[
+    ['date','التاريخ','date',1],['title','الحدث','text',1],['titleEn','الحدث بالإنجليزي','text'],['desc','التفاصيل','textarea'],['image','صورة','image'],['major','حدث بارز (يتوهج)','bool']]},
   partners:{title:'الشركاء والرعاة',icon:'🤝',label:'name',img:'logo',fields:[
     ['name','الاسم','text',1],['logo','الشعار','image'],['url','الموقع','url']]},
 };
