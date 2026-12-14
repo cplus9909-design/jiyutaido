@@ -26,13 +26,30 @@ async function load(){
   const res=await Promise.all(keys.map(get));
   keys.forEach((k,i)=>{ if(res[i]) D[k]=res[i] });
   for(const k of Object.keys(COLS)){ D[k]=(D[k]||[]).filter(x=>!x.hidden); const s=COLS[k].sort; D[k].sort((a,b)=> s ? (new Date(b[s]||0)-new Date(a[s]||0)) : ((a.order??999)-(b.order??999))); }
+  await mergeSystemPlayers();
   D.news.sort((a,b)=>(!!b.pinned-!!a.pinned)||(new Date(b.date||0)-new Date(a.date||0)));
   D.media=(D.media||[]).filter(m=>!m.hidden).sort((a,b)=>(b.featured-a.featured)||(new Date(b.createdAt)-new Date(a.createdAt)));
   (D.site.sections||[]).sort((a,b)=>(a.order??99)-(b.order??99));
-  chrome(); route();
+  chrome(); route(); bell(); botInit();
 }
 const S = () => D.site.settings||{};
 const today = () => new Date(new Date().toDateString());
+
+/* ---------- ربط لاعبي نظام الأندية ---------- */
+async function mergeSystemPlayers(){
+  const s=D.site.settings||{}; if(!s.supabaseUrl||!s.supabaseAnonKey) return;
+  try{
+    const ctl=new AbortController(); setTimeout(()=>ctl.abort(),4000);
+    const r=await fetch(`${s.supabaseUrl.replace(/\/$/,'')}/rest/v1/public_players?select=*&order=full_name`,{headers:{apikey:s.supabaseAnonKey,Authorization:`Bearer ${s.supabaseAnonKey}`},signal:ctl.signal});
+    if(!r.ok) return; const rows=await r.json();
+    for(const x of rows){
+      const ex=D.players.find(p=>(p.memberId&&p.memberId===x.member_id)||norm(p.name)===norm(x.full_name));
+      const mapped={memberId:x.member_id,name:x.full_name,nameEn:x.full_name_en,gender:x.gender,governorate:x.governorate,beltColor:x.belt_color,beltRank:x.belt_rank,rankNo:x.rank_no,weight:x.weight,age:x.age_category,coach:x.coach,photo:x.photo_url,national:x.national_team,membershipExpiry:x.membership_expiry,status:x.membership_status,club:x.club_name};
+      if(ex){ for(const [k,v] of Object.entries(mapped)) if(v!=null&&v!==''&&(ex[k]==null||ex[k]===''||['beltColor','beltRank','rankNo','status','membershipExpiry'].includes(k))) ex[k]=v; }
+      else D.players.push({id:'s-'+x.id,...mapped,fromSystem:true});
+    }
+  }catch{}
+}
 
 /* ---------- الإطار العام ---------- */
 function chrome(){
@@ -217,7 +234,7 @@ R['players/'] = id => {
   return page(crumb(['#/players',t('players')],['',p.name])+`<div class="profile"><div>${fifaCard(p,true)}<a class="btn mt" style="width:100%;justify-content:center" href="#/card/${p.id}">🪪 بطاقة العضوية</a></div><div>
   ${p.national?'<span class="pill gold">🇮🇶 المنتخب الوطني</span>':''}<h1 style="font-size:2.2rem;margin:6px 0 0">${esc(p.name)}</h1>${p.nameEn?`<div class="muted" dir="ltr" style="text-align:start">${esc(p.nameEn)}</div>`:''}
   <div class="belt-pill" style="margin:12px 0;font-size:1rem"><i style="background:${beltBg(p)};width:40px;height:14px"></i>${esc(p.beltColor||'')} ${p.beltRank?'— '+esc(p.beltRank):''}</div>
-  <div class="kv">${[['رقم العضوية',p.memberId],['النادي',p.club],['المدرب',p.coach],['المحافظة',p.governorate],['الفئة الوزنية',p.weight],['الفئة العمرية',p.age]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join('')}</div>
+  <div class="kv">${[['رقم العضوية',p.memberId],['رقم المرتبة',p.rankNo],['النادي',p.club],['المدرب',p.coach],['المحافظة',p.governorate],['الفئة الوزنية',p.weight],['الفئة العمرية',p.age]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join('')}</div>
   ${m.total?`<div class="medals" style="font-size:1.3rem;margin:10px 0">${medalsHTML(m)}</div>`:''}
   ${p.bio?`<p class="prose" style="white-space:pre-line">${esc(p.bio)}</p>`:''}
   ${(p.skills||[]).length?`<h3 class="mt">المهارات</h3><div class="socials">${p.skills.map(s=>`<span class="pill">${esc(s)}</span>`).join('')}</div>`:''}
@@ -235,7 +252,7 @@ R['card/'] = id => {
 R['verify'] = () => page(`<div class="verify"><div style="font-size:3rem">🪪</div><h1>${t('vMember')}</h1><p class="muted">أدخل رقم العضوية أو امسح رمز QR الموجود على البطاقة</p><form class="form mt" style="margin:20px auto" onsubmit="location.hash='#/verify/'+encodeURIComponent(this.q.value.trim());return false"><input name="q" placeholder="مثال: IJF-2026-0001" required dir="ltr"><button class="btn primary" style="justify-content:center">تحقق</button></form></div>`);
 R['verify/'] = id => {
   const p=D.players.find(x=>x.memberId===id||x.id===id);
-  const valid=p&&(p.status||'فعّالة')==='فعّالة'&&(!p.membershipExpiry||new Date(p.membershipExpiry)>=today());
+  const valid=p&&(!p.status||p.status==='فعّالة')&&(!p.membershipExpiry||new Date(p.membershipExpiry)>=today());
   return page(`<div class="verify"><h1>${t('vMember')}</h1>${p?`<div class="vres ${valid?'ok':'bad'}"><div style="display:flex;gap:16px;align-items:center"><div class="person" style="padding:0;border:0;background:none"><div class="av" style="${bg(p.photo)};width:90px;height:90px;margin:0"></div></div><div><h2>${esc(p.name)}</h2><div class="muted">${esc(p.memberId||'')}</div><div style="font-size:1.2rem;margin-top:6px">${valid?'✅ عضوية سارية':'⚠️ العضوية غير سارية'}</div></div></div>
   <div class="kv">${[['النادي',p.club],['الحزام',[p.beltColor,p.beltRank].filter(Boolean).join(' ')],['الحالة',p.status||'فعّالة'],['تنتهي في',fmtDate(p.membershipExpiry)]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join('')}</div></div>`:`<div class="vres bad">❌ لا توجد عضوية بهذا الرقم: <b dir="ltr">${esc(id)}</b></div>`}<a class="btn mt" href="#/verify">تحقق من رقم آخر</a></div>`);
 };
@@ -486,6 +503,76 @@ function confetti(){
   const P=Array.from({length:180},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*4,vy:Math.random()*3+2,s:Math.random()*8+4,r:Math.random()*6,c:cols[Math.random()*5|0]})); let t=0;
   (function f(){ x.clearRect(0,0,c.width,c.height); P.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); x.restore(); }); if(++t<260) requestAnimationFrame(f); else c.remove(); })();
 }
+
+/* ---------- الإشعارات ---------- */
+const ts = x => new Date(x.updatedAt||x.createdAt||x.date||0).getTime();
+function feed(){
+  const f=[...D.news.map(x=>({t:ts(x),icon:'📰',title:L(x,'title'),href:`#/news/${x.id}`})),
+    ...D.announcements.filter(a=>!a.expires||new Date(a.expires)>=today()).map(x=>({t:ts(x),icon:'📢',title:x.title,href:'#/announcements'})),
+    ...D.championships.filter(c=>c.status==='التسجيل مفتوح').map(x=>({t:ts(x),icon:'🏆',title:'فتح التسجيل: '+L(x,'title'),href:`#/championships/${x.id}`})),
+    ...D.championships.filter(c=>parseResults(c.results).length).map(x=>({t:ts(x),icon:'🏅',title:'نتائج: '+L(x,'title'),href:`#/championships/${x.id}`}))];
+  return f.filter(x=>x.t).sort((a,b)=>b.t-a.t).slice(0,15);
+}
+function bell(){
+  const seen=+localStorage.getItem('jt_seen')||0, items=feed(), n=items.filter(x=>x.t>seen).length;
+  const tools=document.querySelector('.tools'); if(!tools) return;
+  let b=document.getElementById('bellBtn'); if(!b){ b=document.createElement('button'); b.id='bellBtn'; b.className='ibtn'; b.style.position='relative'; b.title='الإشعارات'; tools.prepend(b); b.onclick=()=>bellPanel(); }
+  b.innerHTML=`🔔${n?`<span class="bdg">${n>9?'9+':n}</span>`:''}`;
+  // إشعار على الجهاز عند وجود جديد منذ آخر إشعار
+  const last=+localStorage.getItem('jt_notified')||Date.now(); if(!localStorage.getItem('jt_notified')) localStorage.setItem('jt_notified',Date.now());
+  if('Notification' in window && Notification.permission==='granted'){ const nw=items.filter(x=>x.t>last); if(nw.length){ localStorage.setItem('jt_notified',Date.now()); navigator.serviceWorker?.ready.then(r=>r.showNotification(nw.length>1?`${nw.length} تحديثات جديدة — جيوتايدو`:'جيوتايدو',{body:nw.slice(0,3).map(x=>x.icon+' '+x.title).join('\n'),icon:'assets/img/logo-256.png',badge:'assets/img/favicon.png',data:{url:location.href.split('#')[0]+nw[0].href},tag:'jt-news'})).catch(()=>{}); } }
+}
+function bellPanel(){
+  const seen=+localStorage.getItem('jt_seen')||0, items=feed(); localStorage.setItem('jt_seen',Date.now()); bell();
+  const perm='Notification' in window ? Notification.permission : 'unsupported';
+  openModal(`<div class="body"><h2>🔔 آخر التحديثات</h2>${perm!=='granted'&&perm!=='unsupported'?`<div class="ann" style="margin:12px 0"><div style="flex:1"><b>فعّل الإشعارات على جهازك</b><div class="muted" style="font-size:.9rem">ليصلك تنبيه عند نشر خبر أو فتح تسجيل بطولة أو صدور نتائج.</div></div><button class="btn primary sm" onclick="enableNotif()">تفعيل</button></div>`:perm==='granted'?'<p class="muted" style="font-size:.85rem">✅ الإشعارات مفعّلة على هذا الجهاز. لتصلك حتى والموقع مغلق: ثبّت الموقع كتطبيق.</p>':''}
+   <ul class="list mt">${items.map(x=>`<li><a href="${x.href}" onclick="closeModal()">${x.icon} ${esc(x.title)}</a> ${x.t>seen?'<span class="pill red" style="font-size:.7rem">جديد</span>':''}<div class="muted" style="font-size:.78rem">${fmtDate(x.t)}</div></li>`).join('')||'<li>لا توجد تحديثات بعد</li>'}</ul></div>`);
+}
+async function enableNotif(){
+  const r=await Notification.requestPermission(); if(r!=='granted') return alert('لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.');
+  localStorage.setItem('jt_notified',Date.now());
+  try{ const reg=await navigator.serviceWorker.ready; if('periodicSync' in reg){ await reg.periodicSync.register('jt-check',{minInterval:6*3600e3}); } reg.showNotification('تم تفعيل الإشعارات ✅',{body:'سيصلك تنبيه بكل جديد من الاتحاد العراقي للجيوتايدو',icon:'assets/img/logo-256.png'}); }catch{}
+  bellPanel();
+}
+
+/* ---------- المساعد الذكي ---------- */
+const nz = t => String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[؟?!.,،]/g,' ').replace(/\s+/g,' ').trim();
+const has = (q,...w) => w.some(x=>q.includes(nz(x)));
+function botAnswer(raw){
+  const q=nz(raw), s=S(), c=s.contact||{}, up=D.championships.filter(x=>x.date&&new Date(x.endDate||x.date)>=today()&&x.status!=='منتهية').sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const link=(h,t)=>`<a href="${h}" onclick="botClose()">${t}</a>`;
+  if(has(q,'سلام','مرحبا','هلا','اهلا','hi','hello')) return 'أهلاً وسهلاً بك 👋 أنا مساعد الاتحاد العراقي للجيوتايدو. اسألني عن التسجيل، البطولات، الأحزمة، الأندية، أو التواصل.';
+  if(has(q,'مباشر','لايف','live','بث')) return `تابع البطولات الجارية لحظة بلحظة من ${link('#/live','🔴 صفحة البطولات المباشرة')}.`;
+  if(has(q,'سجل','تسجيل','انتساب','انضم','اشترك','عضويه جديد','كيف ادخل')) return `يمكنك التسجيل أونلاين كلاعب أو مدرب أو حكم أو نادٍ من ${link('#/register','📝 صفحة التسجيل')}.<br>املأ البيانات وارفع صورة واضحة والمستمسكات، وبعد مراجعة الاتحاد تحصل على رقم عضوية وبطاقة رقمية.${up.find(x=>x.status==='التسجيل مفتوح')?`<br><br>🏆 التسجيل مفتوح الآن في: <b>${esc(L(up.find(x=>x.status==='التسجيل مفتوح'),'title'))}</b>`:''}`;
+  if(has(q,'تحقق','بطاقه','رقم العضويه','شهاده','مزور')) return `• للتحقق من عضوية لاعب: ${link('#/verify','🪪 التحقق من العضوية')}<br>• للتحقق من شهادة: ${link('#/cert','🎓 التحقق من الشهادات')}`;
+  if(has(q,'ترتيب','تصنيف','افضل لاعب','الاول','نقاط')){ const r=ranking().slice(0,3); return r.length?`🏅 صدارة الترتيب الوطني:<br>${r.map((x,i)=>`${['🥇','🥈','🥉'][i]} ${esc(x.name)} — ${Math.round(x.pts)} نقطة`).join('<br>')}<br>${link('#/ranking','عرض الترتيب الكامل')}`:`الترتيب يظهر بعد إدخال نتائج البطولات. ${link('#/ranking','صفحة الترتيب')}`; }
+  if(has(q,'نتيج','فاز','ميدالي','ذهب')) { const last=[...D.championships].filter(x=>parseResults(x.results).length).sort((a,b)=>new Date(b.date)-new Date(a.date))[0]; return last?`آخر نتائج منشورة: ${link('#/championships/'+last.id,esc(L(last,'title')))}<br>وجدول الميداليات الكامل في ${link('#/results','النتائج والتصنيف')}.`:'لم تُنشر نتائج بعد.'; }
+  if(has(q,'بطول','منافس','مسابق','موعد')) return up.length?`🏆 البطولات القادمة:<br>${up.slice(0,4).map(x=>`• ${link('#/championships/'+x.id,esc(L(x,'title')))} — ${fmtDate(x.date)}${x.location?' في '+esc(x.location):''}${x.deadline?` (آخر موعد للتسجيل ${fmtDate(x.deadline)})`:''}`).join('<br>')}`:`لا توجد بطولات معلنة حالياً. تابع ${link('#/announcements','الإعلانات الرسمية')} أو فعّل 🔔 الإشعارات ليصلك أي جديد.`;
+  if(has(q,'تواصل','هاتف','رقم','واتساب','ايميل','بريد','عنوان','مكان الاتحاد','اتصل')) { const l=[c.phone&&'📞 '+esc(c.phone),c.whatsapp&&'💬 واتساب: '+esc(c.whatsapp),c.email&&'✉️ '+esc(c.email),c.address&&'📍 '+esc(c.address)].filter(Boolean); return (l.length?l.join('<br>')+'<br>':'')+`أو أرسل رسالة من ${link('#/contact','صفحة التواصل')}.`; }
+  if(has(q,'منتخب')) { const n=D.players.filter(p=>p.national); return n.length?`🇮🇶 المنتخب الوطني يضم ${n.length} لاعباً. ${link('#/national','عرض المنتخب')}`:`لم تُعلن تشكيلة المنتخب بعد. ${link('#/national','صفحة المنتخب')}`; }
+  const gov=GOVS.find(g=>q.includes(nz(g)));
+  if(gov||has(q,'نادي','اندي','اكاديمي')){ const l=D.clubs.filter(x=>!gov||x.governorate===gov); return l.length?`🏟️ ${gov?'الأندية في '+gov:'الأندية المسجلة'}:<br>${l.slice(0,8).map(x=>'• '+link('#/clubs/'+x.id,esc(x.name))).join('<br>')}`:`لا توجد أندية مسجلة${gov?' في '+gov:''} بعد. ${link('#/register','سجّل ناديك')}`; }
+  const pl=D.players.find(p=>p.name&&nz(p.name).length>3&&q.includes(nz(p.name).split(' ')[0])&&q.includes(nz(p.name).split(' ').slice(-1)[0]));
+  if(pl) return `🥋 ${link('#/players/'+pl.id,esc(pl.name))} — ${esc(pl.club||'')} · ${esc(pl.beltColor||'')} ${esc(pl.beltRank||'')}`;
+  // بحث في محتوى الموقع
+  const words=q.split(' ').filter(w=>w.length>2);
+  const docs=[...D.pages.map(x=>({h:'#/page/'+x.id,t:L(x,'title'),b:L(x,'body')})),...D.news.map(x=>({h:'#/news/'+x.id,t:x.title,b:(x.summary||'')+' '+(x.body||'')})),...D.announcements.map(x=>({h:'#/announcements',t:x.title,b:x.body})),...D.documents.map(x=>({h:x.file||'#/documents',t:x.title,b:x.desc}))];
+  const sc=docs.map(d=>{ const tt=nz(d.t), bb=nz(d.b); return {...d,score:words.reduce((n,w)=>n+(tt.includes(w)?3:0)+(bb.includes(w)?1:0),0)}; }).filter(d=>d.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+  if(sc.length){ const top=sc[0], snip=String(top.b||'').replace(/[#*\-]/g,'').trim().slice(0,220); return `📄 <b>${esc(top.t)}</b><br>${esc(snip)}${snip.length>=220?'…':''}<br>${link(top.h,'اقرأ المزيد')}${sc.length>1?`<br><br>مواضيع ذات صلة: ${sc.slice(1).map(d=>link(d.h,esc(d.t))).join(' · ')}`:''}`; }
+  return `لم أجد إجابة دقيقة 🤔 جرّب أحد المواضيع بالأسفل، أو تواصل مع الاتحاد مباشرة من ${link('#/contact','صفحة التواصل')}.`;
+}
+function botInit(){
+  if(document.getElementById('bot')) return;
+  document.body.insertAdjacentHTML('beforeend',`<button class="botbtn" id="botBtn" aria-label="المساعد" onclick="botToggle()">🤖</button><div class="bot" id="bot"><div class="bothd"><img src="assets/img/logo-256.png" alt=""><div><b>مساعد جيوتايدو</b><small>متاح دائماً · يجيب من محتوى الموقع</small></div><button onclick="botClose()">✕</button></div><div class="botmsgs" id="botM"></div><div class="botq" id="botQ"></div><form class="botin" onsubmit="botSend(event)"><input id="botI" placeholder="اكتب سؤالك..." autocomplete="off"><button>➤</button></form></div>`);
+  const qs=['كيف أسجل؟','البطولات القادمة','التحقق من العضوية','الترتيب الوطني','نظام الأحزمة','التواصل مع الاتحاد'];
+  $('#botQ').innerHTML=qs.map(x=>`<button onclick="botAsk('${x}')">${x}</button>`).join('');
+  botPush('bt','أهلاً بك في الاتحاد العراقي للجيوتايدو 👋<br>كيف أقدر أساعدك؟');
+}
+function botPush(who,html){ const m=$('#botM'); m.insertAdjacentHTML('beforeend',`<div class="bm2 ${who}">${html}</div>`); m.scrollTop=m.scrollHeight; }
+function botAsk(t){ botPush('me',esc(t)); const ty=document.createElement('div'); ty.className='bm2 bt typing'; ty.innerHTML='<i></i><i></i><i></i>'; $('#botM').appendChild(ty); $('#botM').scrollTop=1e6; setTimeout(()=>{ ty.remove(); botPush('bt',botAnswer(t)); },550); }
+function botSend(e){ e.preventDefault(); const v=$('#botI').value.trim(); if(!v) return; $('#botI').value=''; botAsk(v); }
+function botToggle(){ $('#bot').classList.toggle('open'); if($('#bot').classList.contains('open')) setTimeout(()=>$('#botI').focus(),200); }
+function botClose(){ $('#bot').classList.remove('open'); }
 
 const notFound = () => page(empty('الصفحة غير موجودة')+`<div style="text-align:center" class="mt"><a class="btn" href="#/">${t('home')}</a></div>`);
 
