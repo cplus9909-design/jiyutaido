@@ -1,6 +1,5 @@
 # يمنع إيقاف مشروع Supabase المجاني بسبب عدم النشاط (يُوقف بعد 7 أيام بلا استخدام)
-# يرسل استعلاماً بسيطاً كل يومين. أضف في المستودع: Settings ← Secrets ← Actions
-# SUPABASE_URL و SUPABASE_ANON_KEY
+# يقرأ رابط Supabase والمفتاح العام من data/site.json ويرسل استعلاماً بسيطاً كل يومين
 name: keep-supabase-alive
 on:
   schedule:
@@ -10,10 +9,10 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Ping database
-        env:
-          URL: ${{ secrets.SUPABASE_URL }}
-          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$URL" ]; then echo "Supabase not configured yet"; exit 0; fi
+          URL=$(jq -r '.settings.supabaseUrl // empty' data/site.json)
+          KEY=$(jq -r '.settings.supabaseAnonKey // empty' data/site.json)
+          if [ -z "$URL" ]; then echo "Supabase not configured"; exit 0; fi
           curl -fsS "$URL/rest/v1/public_member_check?select=member_id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
