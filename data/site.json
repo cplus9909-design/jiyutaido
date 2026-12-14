@@ -26,7 +26,9 @@
     "heroSubEn": "Developing Jiyutaido and spreading martial arts culture in Iraq",
     "formEndpoint": "",
     "mapEmbed": "",
-    "nationalIntro": "المنتخب الوطني العراقي للجيوتايدو"
+    "nationalIntro": "المنتخب الوطني العراقي للجيوتايدو",
+    "supabaseUrl": "https://pmjkxahogckqgprmlbtx.supabase.co",
+    "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtamt4YWhvZ2NrcWdwcm1sYnR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMTYwMzUsImV4cCI6MjExMjc5MjAzNX0.MVvwFQ2EgbHK843cCadqg978nddsHMQXyiVtQe2Mqak"
   },
   "sections": [
     {
