@@ -70,7 +70,7 @@ sb.auth.onAuthStateChange((ev)=>{ if(ev==='PASSWORD_RECOVERY'){ const p=prompt('
 
 /* ================= الإطار ================= */
 function navItems(){
-  const fed=[['dash','📊','لوحة المعلومات'],['clubs','🏟️','الأندية'],['players','🥋','اللاعبون'],['subs','💳','الاشتراكات'],['attendance','📅','الحضور'],['promotions','🎖️','الترقيات والاختبارات'],['belts','🎗️','سلّم الأحزمة'],['users','👥','المستخدمون والصلاحيات'],['reports','📑','التقارير والتصدير']];
+  const fed=[['dash','📊','لوحة المعلومات'],['clubs','🏟️','الأندية'],['players','🥋','اللاعبون'],['subs','💳','الاشتراكات'],['attendance','📅','الحضور'],['promotions','🎖️','الترقيات والاختبارات'],['live','🔴','البطولة المباشرة'],['belts','🎗️','سلّم الأحزمة'],['users','👥','المستخدمون والصلاحيات'],['reports','📑','التقارير والتصدير']];
   const club=[['dash','📊','لوحة النادي'],['players','🥋','اللاعبون'],['subs','💳','الاشتراكات والمدفوعات'],['attendance','📅','الحضور والغياب'],['promotions','🎖️','الترقيات والاختبارات'],['reports','📑','التقارير'],['settings','⚙️','إعدادات النادي']];
   return isFed()?fed:club;
 }
@@ -296,6 +296,69 @@ VIEWS.settings = async () => {
 };
 const saveMyClub = run(async e => { e.preventDefault(); const d=nullify(formData(e.target)); d.fee_amount=+d.fee_amount||0; d.fee_days=+d.fee_days||30; chk(await sb.from('clubs').update(d).eq('id',ME.club_id)); CLUBS=chk(await sb.from('clubs').select('*').order('name')); toast('✅ تم الحفظ'); });
 const chPw = run(async e => { e.preventDefault(); const {error}=await sb.auth.updateUser({password:formData(e.target).p1}); if(error) throw error; e.target.reset(); toast('✅ تم تغيير كلمة السر'); });
+
+/* ================= البطولة المباشرة ================= */
+let LEV=null, LM=[], LCAT='';
+VIEWS.live = async () => {
+  const evs = chk(await sb.from('live_events').select('*').order('created_at',{ascending:false}));
+  if(!LEV || !evs.find(e=>e.id===LEV)) LEV = evs[0]?.id || null;
+  $('#acts').innerHTML=`<button class="btn primary" onclick="evForm()">+ بطولة جديدة</button><a class="btn" target="_blank" href="../#/live${LEV?'/'+LEV:''}">📺 شاشة الجمهور</a>`;
+  if(!evs.length){ $('#pg').innerHTML=`<div class="card2">لا توجد بطولات مباشرة بعد. اضغط «+ بطولة جديدة».</div>`; return; }
+  LM = chk(await sb.from('live_matches').select('*').eq('event_id',LEV).order('round').order('slot'));
+  const cats=[...new Set(LM.map(m=>m.category))]; if(!cats.includes(LCAT)) LCAT=cats[0]||'';
+  const ev=evs.find(e=>e.id===LEV);
+  $('#pg').innerHTML=`<div class="card2"><div class="chips" style="margin:0"><select class="inp" style="width:auto" onchange="LEV=this.value;LCAT='';go('live')">${evs.map(e=>`<option value="${e.id}" ${e.id===LEV?'selected':''}>${esc(e.title)} — ${e.day||''}</option>`).join('')}</select>
+   <select class="inp" style="width:auto" onchange="setEv('${LEV}',this.value)">${[['upcoming','قادمة'],['live','🔴 مباشر الآن'],['finished','منتهية']].map(([v,t])=>`<option value="${v}" ${ev.status===v?'selected':''}>${t}</option>`).join('')}</select>
+   <button class="btn sm primary" onclick="catForm()">+ فئة / جدول مباريات</button>${LCAT?`<button class="btn sm" onclick="exportResults()">📋 نسخ النتائج للموقع</button>`:''}</div></div>
+   ${cats.length?`<div class="tabs">${cats.map(c=>`<span class="chip ${c===LCAT?'on':''}" onclick="LCAT='${esc(c).replace(/'/g,"\\'")}';go('live')">${esc(c)}</span>`).join('')}</div><div id="brk"></div>`:'<div class="card2">أضف أول فئة (مثلاً: رجال تحت 70 كغم) مع أسماء اللاعبين.</div>'}`;
+  if(LCAT) drawBracket();
+};
+function drawBracket(){
+  const ms=LM.filter(m=>m.category===LCAT), R=Math.max(...ms.map(m=>m.round));
+  const rn=r=>r===R?'النهائي':r===R-1?'نصف النهائي':r===R-2?'ربع النهائي':`الدور ${r}`;
+  $('#brk').innerHTML=`<div style="display:flex;gap:18px;overflow-x:auto;padding-bottom:10px">${Array.from({length:R},(_,i)=>i+1).map(r=>`<div style="min-width:250px;display:flex;flex-direction:column;justify-content:space-around;gap:10px"><h4 style="text-align:center">${rn(r)}</h4>${ms.filter(m=>m.round===r).map(m=>{
+    const side=(c)=>{ const n=m[c], sc=m[c+'_score'], w=m.winner===c; return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-inline-start:4px solid ${c==='red'?'#E30B17':'#1F4FD8'};background:${w?'rgba(242,211,0,.12)':'transparent'}"><div style="flex:1;min-width:0"><b style="${w?'color:var(--gold)':''}">${esc(n||'—')}</b><div class="muted" style="font-size:.75rem">${esc(m[c+'_club']||'')}</div></div>${m.status!=='scheduled'||sc?`<b style="font-size:1.1rem">${sc}</b>`:''}${n&&m.status!=='done'&&m.red&&m.blue?`<span class="acts"><button class="btn sm" style="padding:2px 8px" onclick="score('${m.id}','${c}',1)">+</button><button class="btn sm" style="padding:2px 8px" onclick="score('${m.id}','${c}',-1)">−</button><button class="btn sm primary" style="padding:2px 8px" title="فوز" onclick="win('${m.id}','${c}')">🏆</button></span>`:''}</div>`; };
+    return `<div class="card2" style="padding:0;margin:0;overflow:hidden;${m.status==='live'?'box-shadow:0 0 0 2px #E30B17,0 0 18px rgba(227,11,23,.5)':''}">${side('red')}<div style="height:1px;background:var(--line)"></div>${side('blue')}<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 10px;font-size:.75rem" class="muted"><span>${m.status==='live'?'🔴 مباشر':m.status==='done'?'✔ انتهت':'مجدولة'}${m.mat?' · بساط '+esc(m.mat):''}</span>${m.red&&m.blue&&m.status==='scheduled'?`<button class="btn sm" style="padding:2px 10px" onclick="setM('${m.id}',{status:'live'})">▶ بدء</button>`:''}${m.status==='done'?`<button class="btn sm" style="padding:2px 10px" onclick="undoM('${m.id}')">↶ تراجع</button>`:''}</div></div>`; }).join('')}</div>`).join('')}</div>`;
+}
+function evForm(){ openM(`<h2>بطولة مباشرة جديدة</h2><form class="fgrid2" onsubmit="return saveEv(event)">${fld('title','اسم البطولة *','','text','required')}${fld('location','المكان')}${fld('day','التاريخ',today(),'date')}<div class="mfoot full"><button class="btn primary">إنشاء</button><button type="button" class="btn" onclick="closeM()">إلغاء</button></div></form>`); }
+const saveEv = run(async e => { e.preventDefault(); const r=chk(await sb.from('live_events').insert(nullify(formData(e.target))).select().single()); LEV=r.id; closeM(); go('live'); });
+const setEv = run(async (id,status) => { chk(await sb.from('live_events').update({status}).eq('id',id)); toast('تم'); });
+function catForm(){ openM(`<h2>فئة جديدة وجدول المباريات</h2><form class="fgrid2" onsubmit="return saveCat(event)">${fld('category','اسم الفئة * (مثل: رجال -70 كغم)','','text','required')}${fld('mat','رقم البساط')}<label class="full">اللاعبون (سطر لكل لاعب: الاسم | النادي)<textarea class="inp" name="list" style="min-height:200px" required placeholder="أحمد علي | نادي بغداد&#10;محمد حسن | نادي البصرة"></textarea></label><label class="full" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="shuffle" checked> قرعة عشوائية</label><p class="full muted" style="font-size:.82rem">يُنشأ جدول خروج المغلوب تلقائياً، واللاعب الذي ليس له منافس يتأهل مباشرة.</p><div class="mfoot full"><button class="btn primary">إنشاء الجدول</button><button type="button" class="btn" onclick="closeM()">إلغاء</button></div></form>`); }
+const saveCat = run(async e => {
+  e.preventDefault(); const f=formData(e.target); let ps=f.list.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]).map(([n,c])=>({n,c:c||''}));
+  if(ps.length<2) return toast('أضف لاعبين اثنين على الأقل');
+  if(e.target.shuffle.checked) ps.sort(()=>Math.random()-.5);
+  let size=2; while(size<ps.length) size*=2; const R=Math.log2(size);
+  // توزيع الإعفاءات بالتناوب حتى لا يتقابل إعفاءان
+  const seeds=Array(size).fill(null); let k=0; for(let i=0;i<size;i+=2){ if(k<ps.length) seeds[i]=ps[k++]; } for(let i=1;i<size;i+=2){ if(k<ps.length) seeds[i]=ps[k++]; }
+  const rows=[]; for(let r=1;r<=R;r++) for(let s=0;s<size/2**r;s++) rows.push({event_id:LEV,category:f.category,round:r,slot:s,mat:f.mat||null});
+  for(let s=0;s<size/2;s++){ const a=seeds[2*s], b=seeds[2*s+1], m=rows.find(x=>x.round===1&&x.slot===s); if(a){m.red=a.n;m.red_club=a.c;} if(b){m.blue=b.n;m.blue_club=b.c;} }
+  chk(await sb.from('live_matches').insert(rows));
+  LCAT=f.category; LM=chk(await sb.from('live_matches').select('*').eq('event_id',LEV).order('round').order('slot'));
+  for(const m of LM.filter(x=>x.category===LCAT&&x.round===1&&!!x.red!==!!x.blue)) await advance(m, m.red?'red':'blue');
+  closeM(); toast('✅ تم إنشاء الجدول'); go('live');
+});
+async function advance(m,side){
+  chk(await sb.from('live_matches').update({winner:side,status:'done',updated_at:new Date().toISOString()}).eq('id',m.id));
+  const nx=LM.find(x=>x.category===m.category&&x.round===m.round+1&&x.slot===Math.floor(m.slot/2)); if(!nx) return;
+  const pos=m.slot%2===0?'red':'blue'; const upd={[pos]:m[side],[pos+'_club']:m[side+'_club'],updated_at:new Date().toISOString()};
+  chk(await sb.from('live_matches').update(upd).eq('id',nx.id)); Object.assign(nx,upd);
+}
+const score = run(async (id,c,d) => { const m=LM.find(x=>x.id===id); const v=Math.max(0,(m[c+'_score']||0)+d); chk(await sb.from('live_matches').update({[c+'_score']:v,status:'live',updated_at:new Date().toISOString()}).eq('id',id)); m[c+'_score']=v; m.status='live'; drawBracket(); });
+const setM = run(async (id,d) => { chk(await sb.from('live_matches').update({...d,updated_at:new Date().toISOString()}).eq('id',id)); Object.assign(LM.find(x=>x.id===id),d); drawBracket(); });
+const win = run(async (id,c) => { const m=LM.find(x=>x.id===id); if(!confirm(`تأكيد فوز ${m[c]}؟`)) return; await advance(m,c); go('live'); });
+const undoM = run(async id => { const m=LM.find(x=>x.id===id); const nx=LM.find(x=>x.category===m.category&&x.round===m.round+1&&x.slot===Math.floor(m.slot/2));
+  if(nx&&nx.status!=='scheduled') return toast('لا يمكن التراجع: المباراة التالية بدأت'); 
+  if(nx){ const pos=m.slot%2===0?'red':'blue'; chk(await sb.from('live_matches').update({[pos]:null,[pos+'_club']:null}).eq('id',nx.id)); }
+  chk(await sb.from('live_matches').update({winner:null,status:'live'}).eq('id',id)); go('live'); });
+function exportResults(){
+  const out=[]; for(const cat of [...new Set(LM.map(m=>m.category))]){ const ms=LM.filter(m=>m.category===cat), R=Math.max(...ms.map(m=>m.round)), f=ms.find(m=>m.round===R);
+    if(!f||f.status!=='done') continue; const lose=m=>m.winner==='red'?'blue':'red';
+    out.push(`ذهبية | ${f[f.winner]} | ${f[f.winner+'_club']||''} | ${cat}`, `فضية | ${f[lose(f)]} | ${f[lose(f)+'_club']||''} | ${cat}`);
+    ms.filter(m=>m.round===R-1&&m.status==='done').forEach(m=>out.push(`برونزية | ${m[lose(m)]} | ${m[lose(m)+'_club']||''} | ${cat}`)); }
+  if(!out.length) return toast('لم تنتهِ أي فئة بعد');
+  openM(`<h2>📋 النتائج جاهزة للموقع</h2><p class="muted">انسخها والصقها في خانة «النتائج» للبطولة في لوحة إدارة الموقع، فتُحسب الميداليات والترتيب تلقائياً.</p><textarea class="inp mt" style="min-height:240px;font-family:monospace" id="resT">${esc(out.join('\n'))}</textarea><div class="mfoot"><button class="btn primary" onclick="navigator.clipboard.writeText($('#resT').value);toast('✅ تم النسخ')">نسخ</button><button class="btn" onclick="closeM()">إغلاق</button></div>`);
+}
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot().catch(e=>{ $('#root').innerHTML=`<div class="card2 auth">❌ ${esc(e.message)}<br><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>`; });
