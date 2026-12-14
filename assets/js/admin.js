@@ -277,6 +277,8 @@ function vSettings(){
   <div class="row">${f('sHeroT','عنوان الواجهة الرئيسية',s.heroTitle)}${f('sHeroS','النص تحت العنوان',s.heroSub)}${f('sHeroTEn','العنوان بالإنجليزي',s.heroTitleEn)}${f('sHeroSEn','النص بالإنجليزي',s.heroSubEn)}</div>
   ${f('sNat','مقدمة صفحة المنتخب الوطني',s.nationalIntro)}
   <label>نبذة عن الاتحاد (صفحة "عن الاتحاد")</label><textarea id="sAbout" style="min-height:160px">${esc(s.about||'')}</textarea>
+  <label>النبذة بالإنجليزي (About — English)</label><textarea id="sAboutEn" dir="ltr" style="min-height:120px">${esc(s.aboutEn||'')}</textarea>
+  ${f('sNatEn','National team intro (English)',s.nationalIntroEn)}
   <div class="row"><div><label>الشعار (استبدال)</label><input type="file" id="sLogo" accept="image/*"><img src="${esc(s.logo||'')}" style="width:70px;margin-top:8px"></div>
   <div><label>فيديو خلفية الواجهة (MP4 حتى 95MB، يفضل أقل من 15MB)</label><input type="file" id="sHeroVid" accept="video/mp4,video/webm">${s.heroVideo?`<div class="help">🎬 يوجد فيديو حالي — <label style="display:inline"><input type="checkbox" id="sHeroVidRm"> إزالته</label></div>`:''}<label>أو رابط فيديو MP4 مباشر</label><input type="url" id="sHeroVidUrl" value="${esc(s.heroVideo&&!String(s.heroVideo).startsWith('media/')?s.heroVideo:'')}" dir="ltr"></div>
   <div><label>صورة خلفية الواجهة</label><input type="file" id="sHero" accept="image/*">${s.heroImage?`<img src="${esc(s.heroImage)}" style="width:140px;margin-top:8px;border-radius:8px">`:''}</div></div></div>
@@ -298,7 +300,7 @@ bind.settings=()=>{
       const vf=$('#sHeroVid').files[0]; if(vf){ if(vf.size>MAX_GH) throw new Error('الفيديو أكبر من 95MB'); patch.heroVideo=`media/site/hero-${Date.now()}.${(vf.name.split('.').pop()||'mp4').toLowerCase()}`; toast('جارِ رفع الفيديو...',20000); extra.push({path:patch.heroVideo,sha:await uploadBlob(await blobB64(vf),p=>toast('رفع الفيديو '+Math.round(p*100)+'%',20000))}); }
       else if($('#sHeroVidRm')?.checked) patch.heroVideo=''; else if($('#sHeroVidUrl').value.trim()) patch.heroVideo=$('#sHeroVidUrl').value.trim();
       const v=id=>$('#'+id).value.trim(); const social={}; Object.keys(SOCIAL_NAMES).forEach(k=>{ if(v('so_'+k)) social[k]=v('so_'+k) });
-      await saveData('site',s=>{ Object.assign(s.settings,{nameAr:v('sNameAr'),nameEn:v('sNameEn'),orgAr:v('sOrgAr'),orgEn:v('sOrgEn'),heroTitle:v('sHeroT'),heroSub:v('sHeroS'),heroTitleEn:v('sHeroTEn'),heroSubEn:v('sHeroSEn'),nationalIntro:v('sNat'),mapEmbed:v('sMap'),supabaseUrl:v('sSbU'),supabaseAnonKey:v('sSbK'),formEndpoint:v('sForm'),about:$('#sAbout').value,contact:{phone:v('cPhone'),whatsapp:v('cWa'),email:v('cEmail'),address:v('cAddr')},social},patch); return s; },'تحديث إعدادات الموقع',extra);
+      await saveData('site',s=>{ Object.assign(s.settings,{nameAr:v('sNameAr'),nameEn:v('sNameEn'),orgAr:v('sOrgAr'),orgEn:v('sOrgEn'),heroTitle:v('sHeroT'),heroSub:v('sHeroS'),heroTitleEn:v('sHeroTEn'),heroSubEn:v('sHeroSEn'),nationalIntro:v('sNat'),mapEmbed:v('sMap'),supabaseUrl:v('sSbU'),supabaseAnonKey:v('sSbK'),formEndpoint:v('sForm'),about:$('#sAbout').value,aboutEn:$('#sAboutEn').value,nationalIntroEn:v('sNatEn'),contact:{phone:v('cPhone'),whatsapp:v('cWa'),email:v('cEmail'),address:v('cAddr')},social},patch); return s; },'تحديث إعدادات الموقع',extra);
       toast('✅ تم حفظ الإعدادات'); render();
     }catch(e){ toast('❌ '+e.message,6000) }
   };
@@ -355,8 +357,21 @@ function vDash(){
    <div class="panel"><h3>⏳ عضويات تنتهي خلال 30 يوماً (${expiring.length})</h3>${expiring.slice(0,8).map(p=>`<div>• ${esc(p.name)} <span class="help">${fmtDate(p.membershipExpiry)}</span></div>`).join('')||'<p class="help">لا يوجد</p>'}</div>
    <div class="panel"><h3>🕓 بانتظار التحقق (${pending.length})</h3>${pending.slice(0,8).map(([k,c,x])=>`<div>• ${c.icon} ${esc(x[c.label])}</div>`).join('')||'<p class="help">لا يوجد</p>'}</div>
   </div>
+  <div class="panel"><h3>📈 زوار الموقع (آخر 30 يوماً)</h3><div id="stats" class="help">جارِ التحميل...</div></div>
+  <div class="panel"><h3>🌐 ترجمات إنجليزية ناقصة</h3>${(()=>{ const miss=[]; const chk=(k,f)=>(DATA[k]||[]).forEach(x=>{ if(!x[f+'En']&&x[f]) miss.push([k,x]); }); chk('news','title');chk('pages','title');chk('championships','title');chk('announcements','title');chk('board','name');chk('clubs','name'); if(!SITE.settings?.aboutEn&&SITE.settings?.about) miss.push(['settings',{title:'نبذة عن الاتحاد'}]);
+     return miss.length?`<p class="help">${miss.length} عنصر بدون نسخة إنجليزية. عند فتح الموقع بالإنجليزية تظهر هذه العناصر بالعربية.</p><ul style="margin-top:8px;padding-inline-start:18px">${miss.slice(0,10).map(([k,x])=>`<li><a href="#" onclick="${k==='settings'?"go('settings')":`go('c:${k}');EDIT=structuredClone(DATA['${k}'].find(r=>r.id==='${x.id}'));render()`};return false">${COLS[k]?.icon||'⚙️'} ${esc(x.title||x.name)}</a></li>`).join('')}</ul>`:'<p class="help">✅ كل المحتوى مترجم</p>'; })()}</div>
   <div class="panel"><h3>📝 آخر النشاطات على هذا الجهاز</h3>${log.slice(0,10).map(l=>`<div class="help">${new Date(l.at).toLocaleString('ar-IQ')} — ${esc(l.msg)}</div>`).join('')||'<p class="help">لا يوجد</p>'}<p class="help">السجل الكامل لكل التعديلات موجود في GitHub ← Commits.</p></div>`;
 }
+bind.dash=async()=>{ try{ const st=SITE.settings; if(!st.supabaseUrl) return $('#stats').textContent='يتطلب ربط Supabase';
+  const since=new Date(Date.now()-29*864e5).toISOString().slice(0,10);
+  const rows=await (await fetch(`${st.supabaseUrl}/rest/v1/page_views?select=*&day=gte.${since}`,{headers:{apikey:st.supabaseAnonKey,Authorization:`Bearer ${st.supabaseAnonKey}`}})).json();
+  const days={}, pages={}; rows.forEach(r=>{ days[r.day]=(days[r.day]||0)+r.views; pages[r.path]=(pages[r.path]||0)+r.views; });
+  const list=Array.from({length:30},(_,i)=>{ const d=new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10); return [d,days[d]||0]; }), mx=Math.max(1,...list.map(x=>x[1])), tot=list.reduce((a,b)=>a+b[1],0), td=list[29][1];
+  const NM={'/':'الرئيسية','/news':'الأخبار','/news/*':'خبر','/players':'اللاعبون','/players/*':'ملف لاعب','/register':'التسجيل','/championships':'البطولات','/championships/*':'بطولة','/live':'المباشر','/live/*':'بطولة مباشرة','/ranking':'الترتيب','/map':'الخريطة','/calendar':'التقويم','/contact':'التواصل','/verify':'التحقق','/verify/*':'تحقق عضوية','/clubs':'الأندية','/clubs/*':'نادٍ','/media':'المركز الإعلامي','/page/*':'صفحة تعريفية'};
+  $('#stats').innerHTML=`<div class="row" style="gap:12px;margin-bottom:12px"><div class="stat"><b>${td}</b><span>زيارة اليوم</span></div><div class="stat"><b>${tot}</b><span>زيارة خلال 30 يوماً</span></div><div class="stat"><b>${Math.round(tot/30)}</b><span>متوسط يومي</span></div></div>
+   <div style="display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid var(--line);padding-bottom:2px">${list.map(([d,v])=>`<div title="${d}: ${v}" style="flex:1;height:${Math.max(2,v/mx*100)}%;background:linear-gradient(var(--gold),#36c6ff);border-radius:3px 3px 0 0;opacity:${v?1:.25}"></div>`).join('')}</div>
+   <h4 style="margin:14px 0 6px">أكثر الصفحات زيارة</h4>${Object.entries(pages).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([p,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${NM[p]||p}</span><b>${v}</b></div>`).join('')||'<p class="help">لا توجد زيارات مسجلة بعد</p>'}`;
+ }catch(e){ $('#stats').textContent='تعذر تحميل الإحصاءات'; } };
 function go(t,isNew){ tab=t; EDIT=isNew?{}:null; drawAside(); render(); scrollTo(0,0); }
 
 /* ---------- المحرر العام لكل الأقسام ---------- */
@@ -505,14 +520,27 @@ bind.apps=async()=>{
    <div class="help">${esc([a.full_name_en,a.dob,a.gender,a.governorate,a.club_name,[a.belt_color,a.belt_rank].filter(Boolean).join(' '),a.weight].filter(Boolean).join(' · '))}</div>
    <div class="help" dir="ltr" style="text-align:start">📞 ${esc(a.phone||'')} ${a.email?'· ✉️ '+esc(a.email):''}</div>${a.notes?`<div class="help">📝 ${esc(a.notes)}</div>`:''}
    <div id="docs_${a.id}" class="acts" style="margin-top:6px"></div>${a.admin_note?`<div class="help" style="color:var(--gold)">ملاحظة الإدارة: ${esc(a.admin_note)}</div>`:''}
+   <div class="acts mt">${waBtns(a)}</div>
    ${['pending','needs_docs'].includes(a.status)?`<div class="acts mt"><button class="btn sm primary" onclick="approveApp('${a.id}')">✅ قبول ${a.kind==='player'||a.kind==='renewal'?'وإضافة للموقع':''}</button><button class="btn sm" onclick="setApp('${a.id}','needs_docs')">📎 طلب نواقص</button><button class="btn sm danger" onclick="setApp('${a.id}','rejected')">رفض</button></div>`:''}</div></div></div>`).join(''):'<p class="help">لا توجد طلبات</p>';
   for(const a of APPS){ signed(a.photo_path).then(u=>{ const i=$('#ph_'+a.id); if(i&&u) i.src=u; });
     (a.documents||[]).forEach((p,i)=>signed(p).then(u=>{ const d=$('#docs_'+a.id); if(d&&u) d.insertAdjacentHTML('beforeend',`<a class="btn sm" target="_blank" href="${u}">📄 مستمسك ${i+1}</a>`); })); }
 };
+function waNum(p){ let d=String(p||'').replace(/\D/g,''); if(d.startsWith('00')) d=d.slice(2); if(d.startsWith('0')) d='964'+d.slice(1); if(d.length===10&&d.startsWith('7')) d='964'+d; return d; }
+function waBtns(a){
+  const n=waNum(a.phone); if(!n) return '<span class="help">لا يوجد رقم هاتف</span>';
+  const org=SITE.settings?.orgAr||'الاتحاد العراقي للجيوتايدو', site=location.href.replace(/admin\.html.*$/,''), ref=String(a.id).slice(0,8).toUpperCase();
+  const msgs={
+    approved:`مرحباً ${a.full_name} 👋\nيسعدنا إبلاغك بأنه تمت *الموافقة* على طلب تسجيلك في ${org} ✅\nرقم الطلب: ${ref}${a.kind==='player'||a.kind==='renewal'?`\nيمكنك عرض ملفك وبطاقة العضوية من صفحة اللاعبين:\n${site}#/players`:''}\nأهلاً بك في عائلة الجيوتايدو 🥋`,
+    rejected:`مرحباً ${a.full_name}\nنأسف لإبلاغك بأنه تعذّر قبول طلب تسجيلك في ${org}.\nرقم الطلب: ${ref}${a.admin_note?`\nالسبب: ${a.admin_note}`:''}\nللاستفسار يمكنك الرد على هذه الرسالة.`,
+    needs_docs:`مرحباً ${a.full_name}\nبخصوص طلب تسجيلك في ${org} (رقم ${ref})، نحتاج منك استكمال ما يلي:\n${a.admin_note||'—'}\nيرجى إرسالها بالرد على هذه الرسالة. شكراً لك.`,
+    pending:`مرحباً ${a.full_name}\nتم استلام طلب تسجيلك في ${org} (رقم ${ref}) وهو قيد المراجعة حالياً. سنبلغك بالنتيجة قريباً.`};
+  const st=a.status, lbl={approved:'💬 إبلاغه بالقبول',rejected:'💬 إبلاغه بالرفض',needs_docs:'💬 طلب النواقص',pending:'💬 إبلاغه بالاستلام'}[st];
+  return `<a class="btn sm" style="background:#25D366;color:#fff;border-color:#25D366" target="_blank" href="https://wa.me/${n}?text=${encodeURIComponent(msgs[st])}">${lbl}</a><a class="btn sm" href="tel:${n}">📞 اتصال</a>`;
+}
 async function signed(path){ if(!path) return ''; try{ const j=await sb(`/storage/v1/object/sign/applications/${path}`,{method:'POST',body:JSON.stringify({expiresIn:3600})}); return sbCfg().url+'/storage/v1'+j.signedURL; }catch{ return ''; } }
 async function setApp(id,status){
   const note=prompt(status==='rejected'?'سبب الرفض (اختياري):':'ما النواقص المطلوبة؟'); if(note===null) return;
-  try{ await sb(`/rest/v1/applications?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status,admin_note:note,reviewed_at:new Date().toISOString()})}); toast('تم التحديث'); render(); }catch(e){ toast('❌ '+e.message,6000); }
+  try{ await sb(`/rest/v1/applications?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status,admin_note:note,reviewed_at:new Date().toISOString()})}); const a=APPS.find(x=>x.id===id); if(a){ a.status=status; a.admin_note=note; const n=waNum(a.phone); if(n&&confirm('هل تريد إبلاغ المتقدم عبر واتساب الآن؟')) open(waBtns(a).match(/href="([^"]+)"/)[1].replace(/&amp;/g,'&'),'_blank'); } APP_F=status; render(); }catch(e){ toast('❌ '+e.message,6000); }
 }
 async function approveApp(id){
   const a=APPS.find(x=>x.id===id); if(!confirm(`قبول طلب ${a.full_name}؟`)) return;
