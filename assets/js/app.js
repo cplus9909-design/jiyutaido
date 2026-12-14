@@ -52,7 +52,7 @@ function chrome(){
     ['#/news',t('news')],
     [null,t('championships'),[['#/championships',t('championships')],['#/results',t('results')]]],
     ['#/national',t('national')],
-    [null,t('players'),[['#/players',t('players')],['#/clubs',t('clubs')],['#/coaches',t('coaches')],['#/referees',t('referees')]]],
+    [null,t('players'),[['#/register','📝 التسجيل الأونلاين'],['#/players',t('players')],['#/clubs',t('clubs')],['#/coaches',t('coaches')],['#/referees',t('referees')]]],
     [null,t('media'),[['#/media',t('albums')],...secs]],
     ...(pg('عن الجيوتايدو').length?[[null,t('pages'),pg('عن الجيوتايدو')]]:[]),
     [null,t('verify'),[['#/verify',t('vMember')],['#/cert',t('vCert')]]],
@@ -285,7 +285,8 @@ R['contact'] = () => {
 async function sendContact(e){
   e.preventDefault(); const f=e.target, s=S(), msg=$('#cfm'); if(f._gotcha.value) return false;
   const data=Object.fromEntries(new FormData(f)); delete data._gotcha;
-  if(s.formEndpoint){
+  if(SB().url&&SB().key){ msg.textContent='جارِ الإرسال...'; try{ await sbInsert('contact_messages',data); msg.textContent='✅ تم إرسال رسالتك، سنرد عليك قريباً.'; f.reset(); }catch{ msg.textContent='تعذر الإرسال، حاول عبر واتساب.'; } }
+  else if(s.formEndpoint){
     msg.textContent='جارِ الإرسال...';
     try{ const r=await fetch(s.formEndpoint,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(data)}); if(!r.ok) throw 0; msg.textContent='✅ تم إرسال رسالتك، سنرد عليك قريباً.'; f.reset(); }
     catch{ msg.textContent='تعذر الإرسال، حاول عبر واتساب أو البريد.'; }
@@ -308,6 +309,54 @@ R['search'] = () => {
     $('#sr').innerHTML=groups.filter(g=>g[2].length).map(([,l,a,f])=>`<h3 class="mt">${l}</h3><ul class="list">${a.slice(0,8).map(x=>{const [h,tx]=f(x);return `<li><a href="${esc(h)}">${esc(tx)}</a></li>`}).join('')}</ul>`).join('')||empty('لا توجد نتائج'); }; });
   return page(head(t('search'))+`<input id="sq" class="search" style="max-width:none;width:100%;font-size:1.1rem;padding:16px 22px" placeholder="ابحث في الأخبار، البطولات، اللاعبين، الأندية..."><div id="sr"></div>`);
 };
+
+/* ---------- التسجيل الأونلاين (Supabase) ---------- */
+const SB = () => ({url:(S().supabaseUrl||'').replace(/\/$/,''), key:S().supabaseAnonKey||''});
+async function sbInsert(table,row){ const {url,key}=SB(); const r=await fetch(`${url}/rest/v1/${table}`,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)}); if(!r.ok) throw new Error((await r.text()).slice(0,200)); }
+async function sbUpload(path,file){ const {url,key}=SB(); const r=await fetch(`${url}/storage/v1/object/applications/${path}`,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':file.type||'application/octet-stream'},body:file}); if(!r.ok) throw new Error('تعذر رفع الملف'); return path; }
+R['register'] = () => {
+  const on=SB().url&&SB().key, clubs=D.clubs.map(c=>`<option value="${esc(c.name)}">`).join('');
+  if(!on) return page(head('التسجيل الأونلاين')+empty('التسجيل الأونلاين غير مفعّل بعد.'));
+  return page(crumb(['','التسجيل'])+head('التسجيل الأونلاين','يُراجع الطلب من إدارة الاتحاد، وبعد الموافقة يحصل اللاعب على رقم عضوية وبطاقة رقمية')+`
+  <form class="form" style="max-width:760px" onsubmit="return submitApp(event)">
+   <div class="kv" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:0">
+    <label>نوع الطلب<select name="kind" required><option value="player">تسجيل لاعب جديد</option><option value="renewal">تجديد عضوية لاعب</option><option value="coach">تسجيل مدرب</option><option value="referee">تسجيل حكم</option><option value="club">تسجيل نادٍ / أكاديمية</option></select></label>
+    <label>الاسم الكامل (عربي) *<input name="full_name" required></label>
+    <label>الاسم بالإنجليزي<input name="full_name_en" dir="ltr"></label>
+    <label>تاريخ الميلاد<input name="dob" type="date"></label>
+    <label>الجنس<select name="gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></label>
+    <label>المحافظة<select name="governorate"><option value="">—</option>${GOVS.map(g=>`<option>${g}</option>`).join('')}</select></label>
+    <label>رقم الهاتف *<input name="phone" required dir="ltr"></label>
+    <label>البريد الإلكتروني<input name="email" type="email" dir="ltr"></label>
+    <label>النادي<input name="club_name" list="clubsdl"><datalist id="clubsdl">${clubs}</datalist></label>
+    <label>لون الحزام<select name="belt_color"><option value="">—</option>${Object.keys(BELTS).map(b=>`<option>${b}</option>`).join('')}</select></label>
+    <label>مرتبة الحزام<input name="belt_rank" placeholder="مثال: كيو 3"></label>
+    <label>الفئة الوزنية<input name="weight"></label>
+   </div>
+   <label>صورة شخصية واضحة *<input type="file" name="photo" accept="image/*" required></label>
+   <label>المستمسكات (هوية، شهادة حزام...)<input type="file" name="docs" multiple accept="image/*,.pdf"></label>
+   <label>ملاحظات<textarea name="notes"></textarea></label>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" required style="width:auto"> أقر بصحة المعلومات وأوافق على استخدامها لأغراض العضوية في الاتحاد</label>
+   <input name="_hp" style="display:none" tabindex="-1" autocomplete="off">
+   <button class="btn primary" style="justify-content:center">إرسال الطلب</button><p id="regMsg" class="muted"></p>
+  </form>`);
+};
+async function submitApp(e){
+  e.preventDefault(); const f=e.target, m=$('#regMsg'), b=f.querySelector('button'); if(f._hp.value) return false;
+  const fd=new FormData(f), photo=fd.get('photo'), docs=fd.getAll('docs').filter(x=>x.size);
+  if(photo.size>8e6) { m.textContent='الصورة أكبر من 8MB'; return false; }
+  b.disabled=true; m.textContent='جارِ الإرسال...';
+  try{
+    const id=crypto.randomUUID(), ext=x=>(x.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const photo_path=await sbUpload(`${id}/photo.${ext(photo)}`,photo);
+    const documents=[]; for(let i=0;i<docs.length;i++) documents.push(await sbUpload(`${id}/doc-${i}.${ext(docs[i])}`,docs[i]));
+    const row={id,photo_path,documents}; ['kind','full_name','full_name_en','dob','gender','governorate','phone','email','club_name','belt_color','belt_rank','weight','notes'].forEach(k=>{ const v=(fd.get(k)||'').trim(); if(v) row[k]=v; });
+    await sbInsert('applications',row);
+    f.reset(); m.innerHTML=`✅ تم استلام طلبك بنجاح. رقم الطلب: <b dir="ltr">${id.slice(0,8).toUpperCase()}</b> — سيتواصل معك الاتحاد بعد المراجعة.`;
+  }catch(err){ m.textContent='❌ تعذر الإرسال: '+err.message; }
+  b.disabled=false; return false;
+}
+
 const notFound = () => page(empty('الصفحة غير موجودة')+`<div style="text-align:center" class="mt"><a class="btn" href="#/">${t('home')}</a></div>`);
 
 /* ---------- معرض الوسائط العام ---------- */

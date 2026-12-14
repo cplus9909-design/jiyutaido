@@ -109,14 +109,14 @@ async function reload(){
   if(!vals) vals=await Promise.all(names.map(async n=>{ try{ return await (await fetch(`data/${n}.json?v=${Date.now()}`)).json() }catch{ return n==='site'?{settings:{},sections:[]}:[] } }));
   names.forEach((n,i)=>{ if(n==='site') SITE=vals[i]; else if(n==='media') MEDIA=vals[i]; else DATA[n]=vals[i]||[]; });
 }
-const TABS = () => [['dash','📊 لوحة المعلومات'],['media','📤 رفع صور وفيديو'],['library','🗂️ المعرض'],['sections','🧩 أقسام المعرض'],...Object.entries(COLS).map(([k,c])=>['c:'+k,`${c.icon} ${c.title}`]),['settings','⚙️ إعدادات الموقع'],['github','🔑 ربط GitHub'],['backup','💾 نسخة احتياطية']];
+const TABS = () => [['dash','📊 لوحة المعلومات'],['apps','📝 طلبات التسجيل'],['msgs','✉️ رسائل التواصل'],['media','📤 رفع صور وفيديو'],['library','🗂️ المعرض'],['sections','🧩 أقسام المعرض'],...Object.entries(COLS).map(([k,c])=>['c:'+k,`${c.icon} ${c.title}`]),['settings','⚙️ إعدادات الموقع'],['github','🔑 ربط GitHub'],['backup','💾 نسخة احتياطية']];
 function drawAside(){
   $('#aside').innerHTML=`<div class="brand" style="margin-bottom:12px"><img src="assets/img/logo-256.png" alt=""><div>الإدارة<small>JIYUTAIDO</small></div></div>`+TABS().map(([k,l])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('')+`<a class="tab" href="index.html" target="_blank">🌐 عرض الموقع</a><button class="tab" onclick="logout()">🚪 خروج</button>`;
   document.querySelectorAll('#aside .tab[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; EDIT=null; drawAside(); render(); scrollTo(0,0); });
 }
 function render(){
   const col = tab.startsWith('c:') ? tab.slice(2) : null;
-  const v = col ? ()=>vCol(col) : {dash:vDash,media:vUpload,library:vLibrary,sections:vSections,settings:vSettings,github:vGithub,backup:vBackup}[tab];
+  const v = col ? ()=>vCol(col) : {dash:vDash,apps:vApps,msgs:vMsgs,media:vUpload,library:vLibrary,sections:vSections,settings:vSettings,github:vGithub,backup:vBackup}[tab];
   $('#main').innerHTML = (!ready()&&tab!=='github'?`<div class="panel" style="border-color:var(--red)">⚠️ لم يتم ربط GitHub بعد — اذهب إلى <b>ربط GitHub</b> أولاً لكي تُحفظ التعديلات.</div>`:'') + v();
   col ? bindCol(col) : bind[tab]?.();
 }
@@ -282,6 +282,7 @@ function vSettings(){
   <div class="panel"><h3>التواصل</h3><div class="row">${f('cPhone','الهاتف',c.phone)}${f('cWa','واتساب (مع رمز الدولة 964...)',c.whatsapp)}${f('cEmail','البريد الإلكتروني',c.email)}${f('cAddr','العنوان',c.address)}</div>
   <div class="row">${Object.keys(SOCIAL_NAMES).map(k=>f('so_'+k,SOCIAL_NAMES[k],so[k],'url')).join('')}</div>
   <div class="row">${f('sMap','رابط خريطة Google (Embed)',s.mapEmbed,'url')}${f('sForm','رابط استقبال نموذج التواصل (Formspree)',s.formEndpoint,'url')}</div>
+  <div class="row">${f('sSbU','Supabase Project URL',s.supabaseUrl,'url')}${f('sSbK','Supabase anon public key',s.supabaseAnonKey)}</div>
   <p class="help">خريطة: Google Maps ← مشاركة ← تضمين خريطة ← انسخ الرابط داخل src. نموذج التواصل: أنشئ نموذجاً مجانياً في formspree.io والصق رابطه لتصل الرسائل إلى بريدك؛ إن تركته فارغاً تُرسل الرسائل عبر واتساب أو البريد.</p></div>
   <button class="btn primary" id="sSave">حفظ الإعدادات</button>
   <div class="panel" style="margin-top:20px"><h3>تغيير كلمة سر الإدارة</h3><div class="row">${f('np1','كلمة السر الجديدة','','password')}${f('np2','تأكيدها','','password')}</div><button class="btn" style="margin-top:12px" id="npSave">تغيير</button><p class="help">استخدم 10 أحرف على الأقل. الحماية الحقيقية للتعديل هي رمز GitHub الذي لا يُحفظ في الموقع.</p></div>`;
@@ -294,7 +295,7 @@ bind.settings=()=>{
       const lf=$('#sLogo').files[0]; if(lf){ const r=await processImage(lf,512,128); patch.logo=`media/site/logo-${Date.now()}.${r.ext==='gif'?'gif':'webp'}`; extra.push({path:patch.logo,b64:await blobB64(r.full)}); }
       const hf=$('#sHero').files[0]; if(hf){ const r=await processImage(hf,2400,600); patch.heroImage=`media/site/hero-${Date.now()}.${r.ext}`; extra.push({path:patch.heroImage,b64:await blobB64(r.full)}); }
       const v=id=>$('#'+id).value.trim(); const social={}; Object.keys(SOCIAL_NAMES).forEach(k=>{ if(v('so_'+k)) social[k]=v('so_'+k) });
-      await saveData('site',s=>{ Object.assign(s.settings,{nameAr:v('sNameAr'),nameEn:v('sNameEn'),orgAr:v('sOrgAr'),orgEn:v('sOrgEn'),heroTitle:v('sHeroT'),heroSub:v('sHeroS'),heroTitleEn:v('sHeroTEn'),heroSubEn:v('sHeroSEn'),nationalIntro:v('sNat'),mapEmbed:v('sMap'),formEndpoint:v('sForm'),about:$('#sAbout').value,contact:{phone:v('cPhone'),whatsapp:v('cWa'),email:v('cEmail'),address:v('cAddr')},social},patch); return s; },'تحديث إعدادات الموقع',extra);
+      await saveData('site',s=>{ Object.assign(s.settings,{nameAr:v('sNameAr'),nameEn:v('sNameEn'),orgAr:v('sOrgAr'),orgEn:v('sOrgEn'),heroTitle:v('sHeroT'),heroSub:v('sHeroS'),heroTitleEn:v('sHeroTEn'),heroSubEn:v('sHeroSEn'),nationalIntro:v('sNat'),mapEmbed:v('sMap'),supabaseUrl:v('sSbU'),supabaseAnonKey:v('sSbK'),formEndpoint:v('sForm'),about:$('#sAbout').value,contact:{phone:v('cPhone'),whatsapp:v('cWa'),email:v('cEmail'),address:v('cAddr')},social},patch); return s; },'تحديث إعدادات الموقع',extra);
       toast('✅ تم حفظ الإعدادات'); render();
     }catch(e){ toast('❌ '+e.message,6000) }
   };
@@ -463,3 +464,71 @@ function downloadBackup(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(all,null,2)],{type:'application/json'})); a.download=`jiyutaido-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
 }
 if(sessionStorage.getItem('jt_auth')==='1') start();
+
+/* ---------- Supabase: الطلبات والرسائل ---------- */
+const sbCfg = () => ({url:(SITE.settings?.supabaseUrl||'').replace(/\/$/,''), key:SITE.settings?.supabaseAnonKey||''});
+const sbTok = () => sessionStorage.getItem('jt_sb')||'';
+async function sb(path,opt={}){
+  const {url,key}=sbCfg();
+  const r=await fetch(url+path,{...opt,headers:{apikey:key,Authorization:`Bearer ${sbTok()||key}`,'Content-Type':'application/json',...(opt.headers||{})}});
+  if(r.status===401){ sessionStorage.removeItem('jt_sb'); throw new Error('انتهت الجلسة، سجّل الدخول مرة أخرى'); }
+  if(!r.ok) throw new Error((await r.text()).slice(0,240));
+  return r.status===204?null:r.json();
+}
+function sbLoginBox(){
+  return `<div class="panel" style="max-width:460px"><h3>🔐 دخول قاعدة البيانات (Supabase)</h3><p class="help">استخدم البريد وكلمة السر للمستخدم الذي أنشأته في Supabase ← Authentication.</p>
+  <label>البريد</label><input type="text" id="sbE" dir="ltr"><label>كلمة السر</label><input type="password" id="sbP" dir="ltr">
+  <button class="btn primary mt" id="sbGo">دخول</button><p class="help" id="sbM"></p></div>`;
+}
+function bindSbLogin(){
+  $('#sbGo').onclick=async()=>{ const {url,key}=sbCfg(); $('#sbM').textContent='...';
+    try{ const r=await fetch(`${url}/auth/v1/token?grant_type=password`,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:$('#sbE').value.trim(),password:$('#sbP').value})});
+      const j=await r.json(); if(!r.ok) throw new Error(j.error_description||j.msg||'فشل الدخول'); sessionStorage.setItem('jt_sb',j.access_token); render(); }
+    catch(e){ $('#sbM').textContent='❌ '+e.message; } };
+}
+const KIND={player:'لاعب جديد',renewal:'تجديد عضوية',coach:'مدرب',referee:'حكم',club:'نادٍ'};
+let APPS=[], APP_F='pending';
+function vApps(){
+  if(!sbCfg().url) return `<div class="panel">⚠️ لم يُضبط Supabase بعد — أضف الرابط والمفتاح من «إعدادات الموقع».</div>`;
+  if(!sbTok()) return sbLoginBox();
+  return `<div class="panel"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px"><h3>📝 طلبات التسجيل</h3><div class="acts">${['pending','needs_docs','approved','rejected'].map(s=>`<button class="btn sm ${s===APP_F?'primary':''}" onclick="APP_F='${s}';render()">${{pending:'بانتظار المراجعة',needs_docs:'نواقص',approved:'مقبولة',rejected:'مرفوضة'}[s]}</button>`).join('')}<button class="btn sm" onclick="sessionStorage.removeItem('jt_sb');render()">خروج</button></div></div><div id="appList" class="mt">جارِ التحميل...</div></div>`;
+}
+bind.apps=async()=>{
+  if(!sbCfg().url) return; if(!sbTok()) return bindSbLogin();
+  try{ APPS=await sb(`/rest/v1/applications?status=eq.${APP_F}&order=created_at.desc&limit=200`); }
+  catch(e){ $('#appList').innerHTML='❌ '+esc(e.message); return; }
+  $('#appList').innerHTML=APPS.length?APPS.map(a=>`<div class="panel" style="background:var(--ink)"><div style="display:flex;gap:16px;flex-wrap:wrap"><img id="ph_${a.id}" style="width:110px;height:140px;object-fit:cover;border-radius:10px;background:var(--ink-3)">
+   <div style="flex:1;min-width:240px"><span class="badge">${KIND[a.kind]||a.kind}</span> <b style="font-size:1.1rem">${esc(a.full_name)}</b> <span class="help">${new Date(a.created_at).toLocaleString('ar-IQ')}</span>
+   <div class="help">${esc([a.full_name_en,a.dob,a.gender,a.governorate,a.club_name,[a.belt_color,a.belt_rank].filter(Boolean).join(' '),a.weight].filter(Boolean).join(' · '))}</div>
+   <div class="help" dir="ltr" style="text-align:start">📞 ${esc(a.phone||'')} ${a.email?'· ✉️ '+esc(a.email):''}</div>${a.notes?`<div class="help">📝 ${esc(a.notes)}</div>`:''}
+   <div id="docs_${a.id}" class="acts" style="margin-top:6px"></div>${a.admin_note?`<div class="help" style="color:var(--gold)">ملاحظة الإدارة: ${esc(a.admin_note)}</div>`:''}
+   ${['pending','needs_docs'].includes(a.status)?`<div class="acts mt"><button class="btn sm primary" onclick="approveApp('${a.id}')">✅ قبول ${a.kind==='player'||a.kind==='renewal'?'وإضافة للموقع':''}</button><button class="btn sm" onclick="setApp('${a.id}','needs_docs')">📎 طلب نواقص</button><button class="btn sm danger" onclick="setApp('${a.id}','rejected')">رفض</button></div>`:''}</div></div></div>`).join(''):'<p class="help">لا توجد طلبات</p>';
+  for(const a of APPS){ signed(a.photo_path).then(u=>{ const i=$('#ph_'+a.id); if(i&&u) i.src=u; });
+    (a.documents||[]).forEach((p,i)=>signed(p).then(u=>{ const d=$('#docs_'+a.id); if(d&&u) d.insertAdjacentHTML('beforeend',`<a class="btn sm" target="_blank" href="${u}">📄 مستمسك ${i+1}</a>`); })); }
+};
+async function signed(path){ if(!path) return ''; try{ const j=await sb(`/storage/v1/object/sign/applications/${path}`,{method:'POST',body:JSON.stringify({expiresIn:3600})}); return sbCfg().url+'/storage/v1'+j.signedURL; }catch{ return ''; } }
+async function setApp(id,status){
+  const note=prompt(status==='rejected'?'سبب الرفض (اختياري):':'ما النواقص المطلوبة؟'); if(note===null) return;
+  try{ await sb(`/rest/v1/applications?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status,admin_note:note,reviewed_at:new Date().toISOString()})}); toast('تم التحديث'); render(); }catch(e){ toast('❌ '+e.message,6000); }
+}
+async function approveApp(id){
+  const a=APPS.find(x=>x.id===id); if(!confirm(`قبول طلب ${a.full_name}؟`)) return;
+  try{
+    if(a.kind==='player'||a.kind==='renewal'){
+      if(!ready()) throw new Error('اربط GitHub أولاً لإضافة اللاعب للموقع');
+      const p=await sb('/rest/v1/rpc/approve_player',{method:'POST',body:JSON.stringify({app_id:id})});
+      const extra=[]; let photo='';
+      const u=await signed(a.photo_path);
+      if(u){ const bl=await (await fetch(u)).blob(); const r=await processImage(new File([bl],'p.jpg',{type:bl.type}),1200,600); photo=`media/players/${Date.now()}-${slug(a.full_name_en||'player')}.${r.ext}`; extra.push({path:photo,b64:await blobB64(r.full)}); }
+      const rec={id:uid(),memberId:p.member_id,name:a.full_name,nameEn:a.full_name_en||'',photo,gender:a.gender||'',beltColor:a.belt_color||'',beltRank:a.belt_rank||'',club:a.club_name||'',governorate:a.governorate||'',weight:a.weight||'',membershipExpiry:p.membership_expiry,status:'فعّالة',createdAt:new Date().toISOString()};
+      await saveData('players',arr=>{ arr.push(rec); return arr; },`قبول لاعب: ${a.full_name} (${p.member_id})`,extra);
+      toast(`✅ تم القبول — رقم العضوية ${p.member_id}`,6000);
+    } else { await sb(`/rest/v1/applications?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'approved',reviewed_at:new Date().toISOString()})}); toast('✅ تم القبول — أضفه الآن من القسم المناسب'); }
+    render();
+  }catch(e){ toast('❌ '+e.message,7000); }
+}
+function vMsgs(){ if(!sbCfg().url) return `<div class="panel">⚠️ لم يُضبط Supabase بعد.</div>`; if(!sbTok()) return sbLoginBox(); return `<div class="panel"><h3>✉️ رسائل التواصل</h3><div id="msgL">جارِ التحميل...</div></div>`; }
+bind.msgs=async()=>{ if(!sbCfg().url) return; if(!sbTok()) return bindSbLogin();
+  try{ const l=await sb('/rest/v1/contact_messages?order=created_at.desc&limit=200');
+    $('#msgL').innerHTML=l.map(m=>`<div class="panel" style="background:var(--ink);${m.handled?'opacity:.55':''}"><b>${esc(m.subject||'—')}</b> <span class="help">${new Date(m.created_at).toLocaleString('ar-IQ')}</span><div class="help">${esc(m.name)} · <span dir="ltr">${esc(m.email)} ${esc(m.phone||'')}</span></div><p style="white-space:pre-line;margin:8px 0">${esc(m.message)}</p>${m.handled?'':`<button class="btn sm" onclick="sb('/rest/v1/contact_messages?id=eq.${m.id}',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({handled:true})}).then(render)">✔ تمت المعالجة</button>`} <a class="btn sm" href="mailto:${esc(m.email)}">رد بالبريد</a></div>`).join('')||'<p class="help">لا توجد رسائل</p>'; }
+  catch(e){ $('#msgL').textContent='❌ '+e.message; } };
