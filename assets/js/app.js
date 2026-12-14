@@ -50,7 +50,7 @@ function chrome(){
   const NAV=[['#/',t('home')],
     [null,t('federation'),[...pg('عن الاتحاد'),['#/federation',t('org')],['#/documents',t('documents')],['#/announcements',t('announcements')]]],
     ['#/news',t('news')],
-    [null,t('championships'),[['#/championships',t('championships')],['#/results',t('results')]]],
+    [null,t('championships'),[['#/live','🔴 البطولات المباشرة'],['#/championships',t('championships')],['#/ranking','🏅 الترتيب الوطني'],['#/results',t('results')],['#/map','🗺️ خريطة المحافظات']]],
     ['#/national',t('national')],
     [null,t('players'),[['#/register','📝 التسجيل الأونلاين'],['#/players',t('players')],['#/clubs',t('clubs')],['#/coaches',t('coaches')],['#/referees',t('referees')]]],
     [null,t('media'),[['#/media',t('albums')],...secs]],
@@ -116,6 +116,7 @@ R[''] = () => {
   const ann=D.announcements.filter(a=>!a.expires||new Date(a.expires)>=today()).slice(0,4);
   const nat=D.players.filter(p=>p.national);
   setTimeout(()=>countdown(next[0]));
+  setTimeout(async()=>{ try{ if(!SB().url) return; const ev=await sbGet('live_events?status=eq.live&select=id,title&limit=1'); if(ev[0]&&$('#homeLive')) $('#homeLive').innerHTML=`<div class="container"><a class="livebanner" href="#/live/${ev[0].id}"><span class="pill red livepill">● مباشر الآن</span><b>${esc(ev[0].title)}</b><span>تابع النتائج لحظة بلحظة ←</span></a></div>`; }catch{} });
   return `<section class="hero">${s.heroImage?`<div class="hero-bg" style="background-image:url('${esc(s.heroImage)}')"></div>`:''}
     <div class="hero-inner container"><img class="hero-logo" src="${esc(s.logo||'assets/img/logo-256.png')}" alt=""><h1>${esc(LANG==='en'?(s.heroTitleEn||s.orgEn):(s.heroTitle||s.orgAr))}</h1><p>${esc(LANG==='en'?(s.heroSubEn||''):(s.heroSub||''))}</p>
     <div class="btns"><a class="btn primary" href="${D.pages[0]?'#/page/'+D.pages[0].id:'#/federation'}">${t('about')}</a><a class="btn" href="#/news">${t('latest')}</a><a class="btn" href="#/championships">${t('championships')}</a></div>
@@ -123,6 +124,8 @@ R[''] = () => {
     <div class="container"><div class="stats">
       ${[[D.players.length,'sPlayers','#/players'],[D.clubs.length,'sClubs','#/clubs'],[D.coaches.length,'sCoaches','#/coaches'],[D.referees.length,'sRefs','#/referees'],[D.championships.length,'sChamps','#/championships'],[govs.size,'sGovs','#/clubs']].map(([n,k,h])=>`<a class="stat" href="${h}"><b data-count="${n}">0</b><span>${t(k)}</span></a>`).join('')}
     </div></div>
+    <div id="homeLive"></div>
+    ${starsOfMonth()}
     ${D.news.length?page(head(t('latest'),'','#/news')+`<div class="grid3">${D.news.slice(0,6).map(newsCard).join('')}</div>`):''}
     ${next.length?page(head(t('upcoming'),'','#/championships')+`<div class="grid3">${next.slice(0,3).map(champCard).join('')}</div>`):''}
     ${pres?page(`<div class="pres"><div class="av" style="${bg(pres.photo)}"></div><div><h2 style="margin-bottom:6px">${t('pres')}</h2><div class="muted">${esc(pres.name)} — ${esc(pres.role)}</div><p class="prose mt" style="white-space:pre-line">${esc(pres.message)}</p><a class="btn sm mt" href="#/person/${pres.id}">${t('read')}</a></div></div>`):''}
@@ -131,6 +134,7 @@ R[''] = () => {
     ${ann.length?page(head(t('announcements'),'','#/announcements')+`<div style="display:grid;gap:12px">${ann.map(annHTML).join('')}</div>`):''}
     ${D.albums.length?page(head(t('albums'),'','#/media')+`<div class="grid3">${D.albums.slice(0,3).map(albumCard).join('')}</div>`):''}
     ${D.media.length?page(head(t('gallery'))+gallery(D.media.slice(0,9),false)):''}
+    ${page(head('الجيوتايدو في المحافظات','','#/map')+hexMap('hxHome'))}
     ${D.partners.length?page(head(t('partners'))+`<div class="partners">${D.partners.map(p=>`<a href="${esc(p.url||'#')}" target="_blank" rel="noopener" title="${esc(p.name)}"><img src="${esc(imgSrc(p.logo))}" alt="${esc(p.name)}"></a>`).join('')}</div>`):''}`;
 };
 function countdown(c){
@@ -355,6 +359,100 @@ async function submitApp(e){
     f.reset(); m.innerHTML=`✅ تم استلام طلبك بنجاح. رقم الطلب: <b dir="ltr">${id.slice(0,8).toUpperCase()}</b> — سيتواصل معك الاتحاد بعد المراجعة.`;
   }catch(err){ m.textContent='❌ تعذر الإرسال: '+err.message; }
   b.disabled=false; return false;
+}
+
+
+/* ---------- خريطة العراق السداسية ---------- */
+const HEX = [['دهوك',3,0],['نينوى',2,1],['أربيل',3,1],['السليمانية',4,1],['الأنبار',1,2],['صلاح الدين',2,2],['كركوك',3,2],['حلبجة',4,2],['ديالى',3,3],['بغداد',2,3],['كربلاء',1,4],['بابل',2,4],['واسط',3,4],['النجف',1,5],['القادسية',2,5],['ذي قار',3,5],['ميسان',4,4],['المثنى',2,6],['البصرة',4,5]];
+function govStats(){
+  const res=allResults(), m={};
+  for(const [g] of HEX) m[g]={players:D.players.filter(p=>p.governorate===g),clubs:D.clubs.filter(c=>c.governorate===g),gold:0,silver:0,bronze:0};
+  res.forEach(r=>{ const p=D.players.find(x=>norm(x.name)===norm(r.name)); const g=p?.governorate||D.clubs.find(c=>norm(c.name)===norm(r.club))?.governorate; if(g&&m[g]) m[g][r.medal]++; });
+  return m;
+}
+function hexMap(id='hx'){
+  const st=govStats(), max=Math.max(1,...Object.values(st).map(x=>x.players.length+x.clubs.length*3));
+  const r=46, w=Math.sqrt(3)*r, h=1.5*r;
+  const pts=(cx,cy)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return `${(cx+r*.94*Math.cos(a)).toFixed(1)},${(cy+r*.94*Math.sin(a)).toFixed(1)}`}).join(' ');
+  const cells=HEX.map(([g,c,row],i)=>{ const cx=60+c*w+(row%2)*w/2, cy=60+row*h, s=st[g], v=(s.players.length+s.clubs.length*3)/max, med=s.gold+s.silver+s.bronze;
+    const fill=v>0?`rgba(242,211,0,${.12+v*.55})`:'rgba(54,198,255,.06)';
+    return `<g class="hx" data-g="${g}" style="--d:${i*60}ms"><polygon points="${pts(cx,cy)}" fill="${fill}" stroke="${v>0?'#F2D300':'#36c6ff'}" stroke-opacity="${v>0?.9:.45}" stroke-width="1.5"/>${v>0?`<polygon class="hxp" points="${pts(cx,cy)}" fill="none" stroke="#F2D300" stroke-width="2"/>`:''}<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${g}</text><text x="${cx}" y="${cy+14}" text-anchor="middle" font-size="11" fill="${v>0?'#F2D300':'#7f8aa3'}">${s.players.length} لاعب${med?' · 🏅'+med:''}</text></g>`; }).join('');
+  setTimeout(()=>{ const box=document.getElementById(id); if(!box) return; const show=g=>{ const s=st[g]; box.querySelectorAll('.hx').forEach(x=>x.classList.toggle('sel',x.dataset.g===g));
+      box.querySelector('.hxinfo').innerHTML=`<h3 style="color:var(--gold)">📍 ${g}</h3><div class="kv" style="grid-template-columns:repeat(4,1fr)"><div><small>لاعبون</small><b>${s.players.length}</b></div><div><small>أندية</small><b>${s.clubs.length}</b></div><div><small>🥇</small><b>${s.gold}</b></div><div><small>🥈/🥉</small><b>${s.silver}/${s.bronze}</b></div></div>
+      ${s.clubs.length?`<h4>الأندية</h4><ul class="list">${s.clubs.map(c=>`<li><a href="#/clubs/${c.id}">${esc(c.name)}</a></li>`).join('')}</ul>`:''}${s.players.length?`<h4 class="mt">أبرز اللاعبين</h4><ul class="list">${s.players.slice(0,6).map(p=>`<li><a href="#/players/${p.id}">${esc(p.name)}</a> <small class="muted">${esc(p.beltColor||'')}</small></li>`).join('')}</ul>`:''}${!s.clubs.length&&!s.players.length?'<p class="muted">لا توجد أندية أو لاعبون مسجلون في هذه المحافظة بعد.</p>':''}`; };
+    box.querySelectorAll('.hx').forEach(x=>x.onclick=()=>show(x.dataset.g)); const top=Object.entries(st).sort((a,b)=>(b[1].players.length+b[1].clubs.length)-(a[1].players.length+a[1].clubs.length))[0]; show(top[0]); });
+  return `<div class="hxwrap" id="${id}"><svg viewBox="0 0 ${120+5*w} ${120+6*h}" class="hxsvg">${cells}</svg><div class="hxinfo card2"></div></div>`;
+}
+R['map'] = () => page(crumb(['','خريطة الجيوتايدو'])+head('الجيوتايدو في محافظات العراق','اضغط على أي محافظة لعرض أنديتها ولاعبيها وميدالياتها')+hexMap());
+
+/* ---------- الترتيب الوطني ---------- */
+const LVL={'محلية':1,'وطنية':2,'عربية':3,'آسيوية':4,'دولية':5,'عالمية':6};
+const PTS={gold:10,silver:6,bronze:4};
+function rankingCalc(excludeId, cat, gender){
+  const now=Date.now(), m={};
+  D.championships.forEach(c=>{ if(c.id===excludeId) return; const age=(now-new Date(c.date||0))/864e5, w=age>730?.5:1, lv=LVL[c.level]||1;
+    parseResults(c.results).forEach(r=>{ if(cat&&r.cat!==cat) return; const p=D.players.find(x=>norm(x.name)===norm(r.name)); if(gender&&p?.gender!==gender) return;
+      const k=norm(r.name); m[k]=m[k]||{name:r.name,club:r.club,p,pts:0,gold:0,silver:0,bronze:0,recent:0}; m[k].pts+=PTS[r.medal]*lv*w; m[k][r.medal]++; if(age<=30) m[k].recent+=PTS[r.medal]*lv; }); });
+  return Object.values(m).sort((a,b)=>b.pts-a.pts||b.gold-a.gold).map((x,i)=>({...x,rank:i+1}));
+}
+function ranking(cat='',gender=''){
+  const cur=rankingCalc(null,cat,gender); const last=[...D.championships].filter(c=>parseResults(c.results).length).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  const prev=last?rankingCalc(last.id,cat,gender):[]; cur.forEach(x=>{ const p=prev.find(y=>norm(y.name)===norm(x.name)); x.move=p?p.rank-x.rank:null; x.isNew=!p; }); return cur;
+}
+const arrow=x=>x.isNew?'<span class="mv new">جديد</span>':x.move>0?`<span class="mv up">▲${x.move}</span>`:x.move<0?`<span class="mv dn">▼${-x.move}</span>`:'<span class="mv eq">●</span>';
+R['ranking'] = () => {
+  const cats=[...new Set(allResults().map(r=>r.cat).filter(Boolean))];
+  setTimeout(()=>{ const draw=()=>{ const l=ranking($('#rc').value,$('#rg').value);
+    $('#rk').innerHTML=l.length?`<div class="podium">${[1,0,2].map(i=>l[i]?`<a class="pod p${i+1}" href="${l[i].p?'#/players/'+l[i].p.id:'#/ranking'}"><div class="pav" style="${bg(l[i].p?.photo)}"></div><b>${esc(l[i].name)}</b><small>${esc(l[i].club||'')}</small><div class="pblk"><span>${i+1}</span><em>${Math.round(l[i].pts)} نقطة</em></div></a>`:'').join('')}</div>
+    <div class="tblw mt"><table class="tbl rkt"><thead><tr><th>#</th><th></th><th>اللاعب</th><th>النادي</th><th>🥇</th><th>🥈</th><th>🥉</th><th>النقاط</th></tr></thead><tbody>${l.map(x=>`<tr><td><b>${x.rank}</b></td><td>${arrow(x)}</td><td>${x.p?`<a href="#/players/${x.p.id}" style="color:var(--gold)">${esc(x.name)}</a>`:esc(x.name)}</td><td class="muted">${esc(x.club||'')}</td><td>${x.gold}</td><td>${x.silver}</td><td>${x.bronze}</td><td><b>${Math.round(x.pts)}</b></td></tr>`).join('')}</tbody></table></div>`:empty('يظهر الترتيب تلقائياً بعد إدخال نتائج البطولات');
+  }; $('#rc').onchange=draw; $('#rg').onchange=draw; draw(); });
+  return page(crumb(['','الترتيب الوطني'])+head('الترتيب الوطني للاعبين','يُحسب تلقائياً من نتائج البطولات الرسمية')+`<div class="chips"><select class="search" id="rc" style="max-width:240px"><option value="">كل الفئات</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select><select class="search" id="rg" style="max-width:160px"><option value="">الجميع</option><option>ذكر</option><option>أنثى</option></select></div><div id="rk"></div>
+  <details class="card2 mt" style="padding:16px"><summary style="cursor:pointer;font-weight:800">كيف تُحسب النقاط؟</summary><p class="muted mt">ذهبية 10 · فضية 6 · برونزية 4، مضروبة في مستوى البطولة (محلية ×1، وطنية ×2، عربية ×3، آسيوية ×4، دولية ×5، عالمية ×6). البطولات الأقدم من سنتين تُحتسب بنصف النقاط. الأسهم تقارن الترتيب بما كان عليه قبل آخر بطولة.</p></details>`);
+};
+function starsOfMonth(){
+  const r=ranking().filter(x=>x.recent>0).sort((a,b)=>b.recent-a.recent)[0];
+  const clubs={}; allResults().filter(x=>(Date.now()-new Date(x.champ.date||0))/864e5<=30).forEach(x=>{ if(x.club) clubs[x.club]=(clubs[x.club]||0)+PTS[x.medal]*(LVL[x.champ.level]||1); });
+  const cb=Object.entries(clubs).sort((a,b)=>b[1]-a[1])[0];
+  if(!r&&!cb) return '';
+  return page(head('نجوم الشهر')+`<div class="grid3">${r?`<a class="ncard star" href="${r.p?'#/players/'+r.p.id:'#/ranking'}"><div class="im" style="${bg(r.p?.photo)}"></div><div class="bd"><span class="pill gold">⭐ لاعب الشهر</span><h3>${esc(r.name)}</h3><p>${esc(r.club||'')} — ${Math.round(r.recent)} نقطة هذا الشهر</p></div></a>`:''}${cb?`<a class="ncard star" href="#/clubs/${D.clubs.find(c=>norm(c.name)===norm(cb[0]))?.id||''}"><div class="im" style="${bg(D.clubs.find(c=>norm(c.name)===norm(cb[0]))?.logo)}"></div><div class="bd"><span class="pill gold">🏆 نادي الشهر</span><h3>${esc(cb[0])}</h3><p>${cb[1]} نقطة هذا الشهر</p></div></a>`:''}</div>`);
+}
+
+/* ---------- البطولة المباشرة (شاشة الجمهور) ---------- */
+const sbGet = async q => { const {url,key}=SB(); const r=await fetch(`${url}/rest/v1/${q}`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json(); };
+let LIVE_T=null, LIVE_CAT='', LIVE_SEEN={};
+R['live'] = () => { setTimeout(async()=>{ try{ const ev=await sbGet('live_events?select=*&order=created_at.desc&limit=30');
+  $('#lv').innerHTML=ev.length?`<div class="grid3">${ev.map(e=>`<a class="ncard" href="#/live/${e.id}"><div class="bd"><span class="pill ${e.status==='live'?'red livepill':''}">${e.status==='live'?'● مباشر الآن':e.status==='finished'?'منتهية':'قادمة'}</span><h3>${esc(e.title)}</h3><div class="meta">📅 ${fmtDate(e.day)} ${e.location?'· 📍 '+esc(e.location):''}</div></div></a>`).join('')}</div>`:empty('لا توجد بطولات مباشرة حالياً'); }catch{ $('#lv').innerHTML=empty('تعذر الاتصال'); } });
+  return page(crumb(['','البطولات المباشرة'])+head('🔴 البطولات المباشرة','نتائج لحظية من البساط مباشرة')+'<div id="lv"><div class="skel"></div></div>'); };
+R['live/'] = id => {
+  clearInterval(LIVE_T);
+  const load = async () => {
+    if(!document.getElementById('lvb')) return clearInterval(LIVE_T);
+    const [ev]=await sbGet(`live_events?id=eq.${id}&select=*`), ms=await sbGet(`live_matches?event_id=eq.${id}&select=*&order=round,slot`);
+    if(!ev){ $('#lvb').innerHTML=empty('غير موجودة'); return; }
+    const cats=[...new Set(ms.map(m=>m.category))]; if(!cats.includes(LIVE_CAT)) LIVE_CAT=(cats.find(c=>ms.some(m=>m.category===c&&m.status==='live'))||cats[0]||'');
+    const now=ms.filter(m=>m.status==='live');
+    $('#lvh').innerHTML=`<span class="pill ${ev.status==='live'?'red livepill':''}">${ev.status==='live'?'● مباشر':ev.status==='finished'?'منتهية':'قادمة'}</span><h1 style="font-size:clamp(1.6rem,4vw,2.6rem)">${esc(ev.title)}</h1><div class="muted">${fmtDate(ev.day)} ${ev.location?'· '+esc(ev.location):''}</div>
+     ${now.length?`<div class="nowbar">${now.map(m=>`<div class="nowm"><span class="red">${esc(m.red||'')}</span><b>${m.red_score} : ${m.blue_score}</b><span class="blue">${esc(m.blue||'')}</span><small>${esc(m.category)}${m.mat?' · بساط '+esc(m.mat):''}</small></div>`).join('')}</div>`:''}
+     <div class="tabs mt">${cats.map(c=>`<span class="chip ${c===LIVE_CAT?'on':''}" data-c="${esc(c)}">${esc(c)}${ms.some(m=>m.category===c&&m.status==='live')?' 🔴':''}</span>`).join('')}</div>`;
+    document.querySelectorAll('#lvh .chip').forEach(c=>c.onclick=()=>{ LIVE_CAT=c.dataset.c; load(); });
+    const cm=ms.filter(m=>m.category===LIVE_CAT); if(!cm.length){ $('#lvb').innerHTML=empty('لم تبدأ المباريات بعد'); return; }
+    const Rn=Math.max(...cm.map(m=>m.round)), fin=cm.find(m=>m.round===Rn);
+    const rn=r=>r===Rn?'النهائي':r===Rn-1?'نصف النهائي':r===Rn-2?'ربع النهائي':`الدور ${r}`;
+    const side=(m,c)=>`<div class="bs ${c} ${m.winner===c?'win':''} ${m.winner&&m.winner!==c?'lose':''}"><span>${esc(m[c]||'—')}<small>${esc(m[c+'_club']||'')}</small></span><b>${m.status==='scheduled'?'':m[c+'_score']}</b></div>`;
+    let html=`<div class="bracket">${Array.from({length:Rn},(_,i)=>i+1).map(r=>`<div class="bcol"><h4>${rn(r)}</h4>${cm.filter(m=>m.round===r).map(m=>`<div class="bm ${m.status}">${side(m,'red')}${side(m,'blue')}${m.status==='live'?'<i class="lv">● LIVE</i>':''}</div>`).join('')}</div>`).join('')}</div>`;
+    if(fin?.status==='done'){ const lose=m=>m.winner==='red'?'blue':'red', br=cm.filter(m=>m.round===Rn-1&&m.status==='done').map(m=>m[lose(m)]);
+      html=`<div class="podium live">${[[fin[lose(fin)],2,'🥈'],[fin[fin.winner],1,'🥇'],[br[0],3,'🥉']].map(([n,p,e])=>n?`<div class="pod p${p}"><div class="medal">${e}</div><b>${esc(n)}</b><div class="pblk"><span>${p}</span></div></div>`:'').join('')}${br[1]?`<div class="pod p3"><div class="medal">🥉</div><b>${esc(br[1])}</b><div class="pblk"><span>3</span></div></div>`:''}</div>`+html;
+      const key=id+LIVE_CAT; if(!LIVE_SEEN[key]){ LIVE_SEEN[key]=1; confetti(); } }
+    $('#lvb').innerHTML=html;
+  };
+  setTimeout(()=>{ load().catch(()=>{}); LIVE_T=setInterval(()=>load().catch(()=>{}),5000); });
+  return page(`${crumb(['#/live','البطولات المباشرة'],['','مباشر'])}<div id="lvh"></div><div id="lvb" class="mt"><div class="skel"></div></div><p class="muted mt" style="font-size:.8rem">تتحدث الصفحة تلقائياً كل 5 ثوانٍ.</p>`);
+};
+function confetti(){
+  const c=document.createElement('canvas'); c.style.cssText='position:fixed;inset:0;z-index:450;pointer-events:none'; document.body.appendChild(c);
+  const x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight; const cols=['#F2D300','#E30B17','#36c6ff','#1E8E3E','#fff'];
+  const P=Array.from({length:180},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*4,vy:Math.random()*3+2,s:Math.random()*8+4,r:Math.random()*6,c:cols[Math.random()*5|0]})); let t=0;
+  (function f(){ x.clearRect(0,0,c.width,c.height); P.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); x.restore(); }); if(++t<260) requestAnimationFrame(f); else c.remove(); })();
 }
 
 const notFound = () => page(empty('الصفحة غير موجودة')+`<div style="text-align:center" class="mt"><a class="btn" href="#/">${t('home')}</a></div>`);
