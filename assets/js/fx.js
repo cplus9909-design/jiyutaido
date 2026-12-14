@@ -1,6 +1,6 @@
 // مؤثرات الخيال العلمي: شاشة إقلاع، شبكة جسيمات، HUD، تأثير تشويش، ميلان ثلاثي الأبعاد، ظهور عند التمرير
 (() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = false; const gentle = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width:700px)').matches;
 
   // شاشة الإقلاع (مرة واحدة لكل جلسة)
@@ -23,7 +23,7 @@
     const ctx=cv.getContext('2d'); let W,H,P=[],mx=-999,my=-999,run=true;
     const COLORS=['#F2D300','#36c6ff','#E30B17','#1E8E3E','#ffffff'];
     const size=()=>{ W=cv.width=innerWidth*devicePixelRatio; H=cv.height=innerHeight*devicePixelRatio; cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
-      const n=Math.round(Math.min(110, innerWidth*innerHeight/14000)); P=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35*devicePixelRatio,vy:(Math.random()-.5)*.35*devicePixelRatio,r:(Math.random()*1.6+.5)*devicePixelRatio,c:COLORS[Math.random()*COLORS.length|0]})); };
+      const n=Math.round(Math.min(110, innerWidth*innerHeight/14000)); P=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*(gentle?.15:.35)*devicePixelRatio,vy:(Math.random()-.5)*(gentle?.15:.35)*devicePixelRatio,r:(Math.random()*1.6+.5)*devicePixelRatio,c:COLORS[Math.random()*COLORS.length|0]})); };
     size(); addEventListener('resize',size);
     addEventListener('mousemove',e=>{ mx=e.clientX*devicePixelRatio; my=e.clientY*devicePixelRatio; if(glow){ glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; } },{passive:true});
     document.addEventListener('visibilitychange',()=>{ run=!document.hidden; if(run) requestAnimationFrame(tick); });
