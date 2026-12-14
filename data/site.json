@@ -1,0 +1,51 @@
+{
+  "settings": {
+    "nameAr": "جيوتايدو",
+    "nameEn": "JIYUTAIDO",
+    "orgAr": "الاتحاد العراقي للجيوتايدو",
+    "orgEn": "Iraqi Jiyutaido Federation",
+    "logo": "assets/img/logo-256.png",
+    "heroTitle": "الاتحاد العراقي للجيوتايدو",
+    "heroSub": "نحو تطوير رياضة الجيوتايدو ونشر ثقافة الفنون القتالية في العراق",
+    "heroImage": "",
+    "about": "نبذة عن الاتحاد — يُحرَّر هذا النص من لوحة الإدارة.",
+    "contact": {
+      "phone": "",
+      "whatsapp": "",
+      "email": "",
+      "address": "العراق"
+    },
+    "social": {
+      "facebook": "",
+      "instagram": "",
+      "youtube": "",
+      "tiktok": ""
+    },
+    "adminHash": "3fe0c0f7587ea96291c35462cefaf368aa1a31db2b568edaeb15077d0ea9482c",
+    "heroTitleEn": "Iraqi Jiyutaido Federation",
+    "heroSubEn": "Developing Jiyutaido and spreading martial arts culture in Iraq",
+    "formEndpoint": "",
+    "mapEmbed": "",
+    "nationalIntro": "المنتخب الوطني العراقي للجيوتايدو"
+  },
+  "sections": [
+    {
+      "id": "training",
+      "title": "التدريب",
+      "desc": "صور وفيديوهات التدريب",
+      "order": 1
+    },
+    {
+      "id": "coverage",
+      "title": "تغطيات البطولات",
+      "desc": "فيديوهات وصور البطولات",
+      "order": 2
+    },
+    {
+      "id": "interviews",
+      "title": "المقابلات",
+      "desc": "لقاءات مع اللاعبين والمدربين",
+      "order": 3
+    }
+  ]
+}
