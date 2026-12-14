@@ -393,7 +393,7 @@ function vCol(k){
   const sorted=[...list].sort((a,b)=> c.sort ? new Date(b[c.sort]||0)-new Date(a[c.sort]||0) : (a.order??999)-(b.order??999));
   return `<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h3>${c.icon} ${c.title} (${list.length})</h3><div class="acts"><input class="search" id="cq" placeholder="بحث..."><button class="btn primary" onclick="EDIT={};render()">+ إضافة</button></div></div>
   <div style="overflow:auto;margin-top:12px"><table><tbody id="ct">${sorted.map((x,i)=>{ const im=c.img?x[c.img]:(x.images?.[0]); return `<tr data-s="${esc(JSON.stringify(x).toLowerCase())}"><td>${im?`<img src="${esc(imgThumb(im))}">`:`<span style="font-size:1.6rem">${c.icon}</span>`}</td><td><b>${esc(x[c.label]||'')}</b> ${x.hidden?'<span class="badge">مخفي</span>':''} ${x.status?`<span class="badge">${esc(x.status)}</span>`:''}<div class="help">${esc([x.date&&fmtDate(x.date),x.club,x.role,x.category,x.holder,x.memberId].filter(Boolean).join(' · '))}</div></td>
-  <td class="acts">${c.sort?'':`<button class="btn sm" onclick="moveRec('${k}','${x.id}',-1)">▲</button><button class="btn sm" onclick="moveRec('${k}','${x.id}',1)">▼</button>`}<button class="btn sm" onclick="EDIT=structuredClone(DATA['${k}'].find(r=>r.id==='${x.id}'));render();scrollTo(0,0)">تعديل</button><button class="btn sm" onclick="toggleRec('${k}','${x.id}')">${x.hidden?'إظهار':'إخفاء'}</button><button class="btn sm danger" onclick="delRec('${k}','${x.id}')">حذف</button></td></tr>`}).join('')||'<tr><td>لا يوجد شيء بعد — اضغط «+ إضافة»</td></tr>'}</tbody></table></div></div>`;
+  <td class="acts">${k==='certificates'?`<button class="btn sm primary" onclick="printCert('${x.id}')">🖨️ طباعة</button>`:''}${c.sort?'':`<button class="btn sm" onclick="moveRec('${k}','${x.id}',-1)">▲</button><button class="btn sm" onclick="moveRec('${k}','${x.id}',1)">▼</button>`}<button class="btn sm" onclick="EDIT=structuredClone(DATA['${k}'].find(r=>r.id==='${x.id}'));render();scrollTo(0,0)">تعديل</button><button class="btn sm" onclick="toggleRec('${k}','${x.id}')">${x.hidden?'إظهار':'إخفاء'}</button><button class="btn sm danger" onclick="delRec('${k}','${x.id}')">حذف</button></td></tr>`}).join('')||'<tr><td>لا يوجد شيء بعد — اضغط «+ إضافة»</td></tr>'}</tbody></table></div></div>`;
 }
 function bindCol(k){
   const c=COLS[k];
@@ -535,3 +535,36 @@ bind.msgs=async()=>{ if(!sbCfg().url) return; if(!sbTok()) return bindSbLogin();
   try{ const l=await sb('/rest/v1/contact_messages?order=created_at.desc&limit=200');
     $('#msgL').innerHTML=l.map(m=>`<div class="panel" style="background:var(--ink);${m.handled?'opacity:.55':''}"><b>${esc(m.subject||'—')}</b> <span class="help">${new Date(m.created_at).toLocaleString('ar-IQ')}</span><div class="help">${esc(m.name)} · <span dir="ltr">${esc(m.email)} ${esc(m.phone||'')}</span></div><p style="white-space:pre-line;margin:8px 0">${esc(m.message)}</p>${m.handled?'':`<button class="btn sm" onclick="sb('/rest/v1/contact_messages?id=eq.${m.id}',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({handled:true})}).then(render)">✔ تمت المعالجة</button>`} <a class="btn sm" href="mailto:${esc(m.email)}">رد بالبريد</a></div>`).join('')||'<p class="help">لا توجد رسائل</p>'; }
   catch(e){ $('#msgL').textContent='❌ '+e.message; } };
+
+/* ---------- طباعة الشهادة الرسمية ---------- */
+function printCert(id){
+  const c=(DATA.certificates||[]).find(x=>x.id===id); if(!c) return; const st=SITE.settings||{};
+  const base=location.href.replace(/admin\.html.*$/,''), url=`${base}#/cert/${encodeURIComponent(c.number)}`;
+  const q=qrcode(0,'M'); q.addData(url); q.make();
+  const pres=(DATA.board||[]).find(b=>b.group==='رئاسة الاتحاد');
+  const w=open('','_blank');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة ${esc(c.number)}</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&family=Amiri:wght@700&display=swap" rel="stylesheet"><style>
+  @page{size:A4 landscape;margin:0}*{box-sizing:border-box;margin:0}body{font-family:Tajawal,sans-serif;background:#ddd}
+  .c{width:297mm;height:210mm;margin:auto;background:#fffdf6;position:relative;padding:16mm 20mm;overflow:hidden}
+  .c::before{content:"";position:absolute;inset:7mm;border:3px solid #b8860b;outline:1px solid #b8860b;outline-offset:-6px}
+  .stripe{position:absolute;top:0;left:0;right:0;height:5mm;background:linear-gradient(90deg,#E30B17 0 20%,#F2D300 20% 40%,#0E5A12 40% 60%,#0A2FA0 60% 80%,#111 80%)}
+  .wm{position:absolute;inset:0;background:url('${base}${st.logo||'assets/img/logo-512.png'}') center/120mm no-repeat;opacity:.06}
+  .hd{display:flex;align-items:center;justify-content:space-between;position:relative}.hd img{width:30mm}
+  .org{text-align:center}.org h2{font-size:20pt}.org div{letter-spacing:.2em;font-size:9pt;color:#555}
+  h1{font-family:Amiri,serif;text-align:center;font-size:44pt;color:#8a6a00;margin:8mm 0 2mm;position:relative}
+  .sub{text-align:center;font-size:13pt;color:#444;position:relative}.name{text-align:center;font-size:30pt;font-weight:900;margin:6mm auto 3mm;border-bottom:2px solid #b8860b;width:60%;padding-bottom:2mm;position:relative}
+  .det{text-align:center;font-size:15pt;position:relative;line-height:1.9}
+  .ft{position:absolute;bottom:20mm;left:22mm;right:22mm;display:flex;justify-content:space-between;align-items:flex-end}
+  .sig{text-align:center;width:65mm}.sig .l{border-top:1px solid #333;margin-top:16mm;padding-top:2mm;font-size:11pt}
+  .qr{text-align:center;font-size:8pt;color:#555}.qr img{width:28mm;height:28mm}.no{font-family:monospace;font-size:10pt;direction:ltr}
+  @media print{body{background:none}.c{margin:0}.pb{display:none}}
+  .pb{position:fixed;top:10px;left:10px;padding:10px 18px;font:700 14px Tajawal;background:#E6B800;border:0;border-radius:8px;cursor:pointer;z-index:9}
+  </style></head><body><button class="pb" onclick="print()">🖨️ طباعة / حفظ PDF</button><div class="c"><div class="stripe"></div><div class="wm"></div>
+  <div class="hd"><img src="${base}${st.logo||'assets/img/logo-256.png'}"><div class="org"><h2>${esc(st.orgAr||'الاتحاد العراقي للجيوتايدو')}</h2><div>${esc((st.orgEn||'IRAQI JIYUTAIDO FEDERATION').toUpperCase())}</div></div><img src="${base}${st.logo||'assets/img/logo-256.png'}"></div>
+  <h1>${esc(c.type||'شهادة')}</h1><div class="sub">يشهد الاتحاد العراقي للجيوتايدو بأن</div>
+  <div class="name">${esc(c.holder)}</div><div class="det">${esc(c.detail||'')}${c.issueDate?`<br>بتاريخ ${new Date(c.issueDate).toLocaleDateString('ar-IQ',{year:'numeric',month:'long',day:'numeric'})}`:''}${c.expiry?` — صالحة حتى ${new Date(c.expiry).toLocaleDateString('ar-IQ',{year:'numeric',month:'long',day:'numeric'})}`:''}</div>
+  <div class="ft"><div class="sig"><div class="l">${esc(pres?.name||'رئيس الاتحاد')}<br><small>${esc(pres?.role||'رئيس الاتحاد')}</small></div></div>
+  <div class="qr">${q.createImgTag(4,0)}<div>للتحقق امسح الرمز</div><div class="no">${esc(c.number)}</div></div>
+  <div class="sig"><div class="l">ختم الاتحاد</div></div></div></div></body></html>`);
+  w.document.close();
+}

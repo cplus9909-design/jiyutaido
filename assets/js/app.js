@@ -48,6 +48,8 @@ async function mergeSystemPlayers(){
       if(ex){ for(const [k,v] of Object.entries(mapped)) if(v!=null&&v!==''&&(ex[k]==null||ex[k]===''||['beltColor','beltRank','rankNo','status','membershipExpiry'].includes(k))) ex[k]=v; }
       else D.players.push({id:'s-'+x.id,...mapped,fromSystem:true});
     }
+    const r2=await fetch(`${s.supabaseUrl.replace(/\/$/,'')}/rest/v1/clubs?select=id,name,governorate,address,head_coach,phone,status&status=eq.${encodeURIComponent('معتمد')}`,{headers:{apikey:s.supabaseAnonKey,Authorization:`Bearer ${s.supabaseAnonKey}`}});
+    if(r2.ok) for(const c of await r2.json()){ const ex=D.clubs.find(k=>norm(k.name)===norm(c.name)); if(ex){ ex.governorate=ex.governorate||c.governorate; ex.coach=ex.coach||c.head_coach; } else D.clubs.push({id:'s-'+c.id,name:c.name,governorate:c.governorate,address:c.address,coach:c.head_coach,phone:c.phone,status:c.status,fromSystem:true}); }
   }catch{}
 }
 
@@ -67,7 +69,7 @@ function chrome(){
   const NAV=[['#/',t('home')],
     [null,t('federation'),[...pg('عن الاتحاد'),['#/history','🕰️ تاريخ الاتحاد'],['#/federation',t('org')],['#/documents',t('documents')],['#/announcements',t('announcements')]]],
     ['#/news',t('news')],
-    [null,t('championships'),[['#/live','🔴 البطولات المباشرة'],['#/championships',t('championships')],['#/ranking','🏅 الترتيب الوطني'],['#/results',t('results')],['#/map','🗺️ خريطة المحافظات']]],
+    [null,t('championships'),[['#/live','🔴 البطولات المباشرة'],['#/calendar','📅 تقويم الفعاليات'],['#/championships',t('championships')],['#/ranking','🏅 الترتيب الوطني'],['#/results',t('results')],['#/map','🗺️ خريطة المحافظات']]],
     ['#/national',t('national')],
     [null,t('players'),[['#/register','📝 التسجيل الأونلاين'],['#/players',t('players')],['#/clubs',t('clubs')],['#/coaches',t('coaches')],['#/referees',t('referees')]]],
     [null,t('media'),[['#/media',t('albums')],...secs]],
@@ -504,6 +506,30 @@ function confetti(){
   (function f(){ x.clearRect(0,0,c.width,c.height); P.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); x.restore(); }); if(++t<260) requestAnimationFrame(f); else c.remove(); })();
 }
 
+
+/* ---------- تقويم الفعاليات ---------- */
+function calEvents(){
+  const ev=[];
+  D.championships.forEach(c=>{ if(c.date) ev.push({d:c.date,e:c.endDate,t:L(c,'title'),k:'🏆 بطولة',loc:c.location,h:'#/championships/'+c.id,c:'gold'}); if(c.deadline) ev.push({d:c.deadline,t:'آخر موعد تسجيل: '+L(c,'title'),k:'⏳ موعد نهائي',h:'#/championships/'+c.id,c:'red'}); });
+  D.announcements.forEach(a=>{ if(a.date) ev.push({d:a.date,t:a.title,k:'📢 '+(a.type||'إعلان'),h:'#/announcements',c:'blue'}); });
+  return ev.sort((a,b)=>new Date(a.d)-new Date(b.d));
+}
+const gcal = x => { const f=d=>String(d).slice(0,10).replace(/-/g,''); const end=new Date(x.e||x.d); end.setDate(end.getDate()+1); return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(x.t)}&dates=${f(x.d)}/${f(end.toISOString())}&location=${encodeURIComponent(x.loc||'العراق')}&details=${encodeURIComponent('الاتحاد العراقي للجيوتايدو — '+location.href.split('#')[0]+x.h)}`; };
+let CAL_M=null;
+R['calendar'] = () => {
+  const all=calEvents(); const now=new Date(); if(!CAL_M) CAL_M=new Date(now.getFullYear(),now.getMonth(),1);
+  setTimeout(()=>{ const draw=()=>{ const y=CAL_M.getFullYear(), m=CAL_M.getMonth(), first=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
+      $('#calT').textContent=CAL_M.toLocaleDateString(LANG==='en'?'en':'ar-IQ',{month:'long',year:'numeric'});
+      let h=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(d=>`<div class="cdh">${d}</div>`).join('')+'<div></div>'.repeat(first);
+      for(let d=1;d<=days;d++){ const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const es=all.filter(x=>x.d.slice(0,10)===ds||(x.e&&ds>=x.d.slice(0,10)&&ds<=x.e.slice(0,10)));
+        const isT=ds===new Date().toISOString().slice(0,10); h+=`<div class="cd2 ${isT?'today':''} ${es.length?'has':''}"><b>${d}</b>${es.slice(0,2).map(x=>`<a class="ce ${x.c}" href="${x.h}" title="${esc(x.t)}">${esc(x.t)}</a>`).join('')}${es.length>2?`<small>+${es.length-2}</small>`:''}</div>`; }
+      $('#calG').innerHTML=h; };
+    $('#calP').onclick=()=>{ CAL_M=new Date(CAL_M.getFullYear(),CAL_M.getMonth()-1,1); draw(); }; $('#calN').onclick=()=>{ CAL_M=new Date(CAL_M.getFullYear(),CAL_M.getMonth()+1,1); draw(); }; draw(); });
+  const up=all.filter(x=>new Date(x.e||x.d)>=today()).slice(0,8);
+  return page(crumb(['','تقويم الفعاليات'])+head('📅 تقويم الفعاليات','البطولات والدورات والمواعيد النهائية')+`<div class="calw"><div class="card2" style="padding:18px"><div class="calhd"><button class="btn sm" id="calN">◀</button><h3 id="calT"></h3><button class="btn sm" id="calP">▶</button></div><div class="calg" id="calG"></div></div>
+   <div><h3 style="margin-bottom:12px">القادم</h3>${up.map(x=>{ const dd=Math.ceil((new Date(x.d)-today())/864e5); return `<div class="ann" style="margin-bottom:10px"><div class="dt"><b>${new Date(x.d).getDate()}</b><small class="muted">${new Date(x.d).toLocaleDateString('ar-IQ',{month:'short'})}</small></div><div style="flex:1"><span class="pill">${x.k}</span> <a href="${x.h}"><b>${esc(x.t)}</b></a><div class="muted" style="font-size:.82rem">${dd>0?`بعد ${dd} يوم`:dd===0?'اليوم':'جارية'}${x.loc?' · '+esc(x.loc):''}</div><a class="btn sm mt" style="margin-top:6px" target="_blank" href="${gcal(x)}">➕ أضف لتقويمي</a></div></div>`; }).join('')||empty('لا توجد فعاليات قادمة')}</div></div>`);
+};
+
 /* ---------- الإشعارات ---------- */
 const ts = x => new Date(x.updatedAt||x.createdAt||x.date||0).getTime();
 function feed(){
@@ -542,6 +568,7 @@ function botAnswer(raw){
   const q=nz(raw), s=S(), c=s.contact||{}, up=D.championships.filter(x=>x.date&&new Date(x.endDate||x.date)>=today()&&x.status!=='منتهية').sort((a,b)=>new Date(a.date)-new Date(b.date));
   const link=(h,t)=>`<a href="${h}" onclick="botClose()">${t}</a>`;
   if(has(q,'سلام','مرحبا','هلا','اهلا','hi','hello')) return 'أهلاً وسهلاً بك 👋 أنا مساعد الاتحاد العراقي للجيوتايدو. اسألني عن التسجيل، البطولات، الأحزمة، الأندية، أو التواصل.';
+  if(has(q,'تقويم','جدول','فعاليات','مواعيد')) return `كل المواعيد في ${link('#/calendar','📅 تقويم الفعاليات')} ويمكنك إضافتها لتقويم جوالك.`;
   if(has(q,'مباشر','لايف','live','بث')) return `تابع البطولات الجارية لحظة بلحظة من ${link('#/live','🔴 صفحة البطولات المباشرة')}.`;
   if(has(q,'سجل','تسجيل','انتساب','انضم','اشترك','عضويه جديد','كيف ادخل')) return `يمكنك التسجيل أونلاين كلاعب أو مدرب أو حكم أو نادٍ من ${link('#/register','📝 صفحة التسجيل')}.<br>املأ البيانات وارفع صورة واضحة والمستمسكات، وبعد مراجعة الاتحاد تحصل على رقم عضوية وبطاقة رقمية.${up.find(x=>x.status==='التسجيل مفتوح')?`<br><br>🏆 التسجيل مفتوح الآن في: <b>${esc(L(up.find(x=>x.status==='التسجيل مفتوح'),'title'))}</b>`:''}`;
   if(has(q,'تحقق','بطاقه','رقم العضويه','شهاده','مزور')) return `• للتحقق من عضوية لاعب: ${link('#/verify','🪪 التحقق من العضوية')}<br>• للتحقق من شهادة: ${link('#/cert','🎓 التحقق من الشهادات')}`;
