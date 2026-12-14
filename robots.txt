@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /admin.html
+Disallow: /jiyutaido/admin.html
+Disallow: /jiyutaido/system/
+Sitemap: https://cplus9909-design.github.io/jiyutaido/sitemap.xml
